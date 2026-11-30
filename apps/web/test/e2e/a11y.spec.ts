@@ -50,6 +50,15 @@ const AUDITS: Audit[] = [
     },
   },
   {
+    label: "release",
+    path: "/release",
+    expect: async (page) => {
+      // The seed holds escrow pacts that are still open, so this is the board, not its empty note.
+      await expect(page.locator("h1")).toContainText("Release board");
+      await expect(page.locator("#open-title")).toBeVisible();
+    },
+  },
+  {
     label: "pact",
     path: `/pact/${SEEDED_PACT}`,
     expect: async (page) => {

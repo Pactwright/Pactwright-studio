@@ -92,6 +92,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Backfill from a history source | ✅ Working | If the cursor falls outside RPC retention, `sync` backfills from an archival RPC (`HISTORY_RPC_URL`) or an HTTP history source; without one it stops with an error rather than skip events |
 | M0 pacts | 🚧 Not yet | M0 pacts aren't opened on-chain, so Studio must learn of them from the facilitator — the third source `S-02` names and studio#50 is about adding. Until that source exists their refunds stay in `deferred_events`, counted and retried each pass, so nothing is lost when it arrives |
 | Home page, pact timeline, certificate viewer | ✅ Testnet | Live; Playwright end-to-end tests. Checked at phone, tablet and desktop sizes |
+| Deadline clock and release board | 🧪 Built, not deployed | Each pact page shows both deadlines in plain time, who can move the money now, and — once the contract allows it — a way for anyone to return the escrow to the buyer. [`/release`](apps/web/app/release/page.tsx) lists every escrow pact that is due. Studio simulates `release` on-chain before offering or sending anything, and the sponsoring facilitator pays; without `FACILITATOR_API_KEY` the page gives the CLI command instead. Checked against testnet with a stand-in sponsor; the real sponsored send has not been run ([ADR-021](docs/adr/ADR-021-release-clock.md)) |
 | Merchant dashboard, principal view | 🧪 Seeded data | No sign-in yet |
 | Ops health probes | ✅ Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
 | Pollar Studio storefront template | ✅ Template | `templates/pollar-studio`, built with the public Pollar SDK only |
@@ -119,6 +120,7 @@ pnpm db:seed                  # loads fixture pacts, receipts and accounts
 | `STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL` | Network. Startup fails if these are incomplete or inconsistent |
 | `HISTORY_RPC_URL` / `HISTORY_SOURCE_URL` | Backfill when the cursor falls outside RPC retention: an archival Stellar RPC, or an HTTP service returning base64-XDR events and `scannedThroughLedger` |
 | `PACT_CONTRACT_ID`, `RECEIPT_ANCHOR_ID`, `FACILITATOR_URL` | What to index and where to anchor ([addresses](https://github.com/Pactwright/Pactwright-contracts/blob/main/DEPLOYMENTS.md)) |
+| `FACILITATOR_API_KEY` | Optional. With `FACILITATOR_URL`, lets Studio hand a checked `release` to the facilitator's `/pact/submit`, which pays the fee. Unset, the release button is replaced by the CLI command and nothing is sent |
 | `INDEX_START_LEDGER`, `REFUND_VAULT_IDS` | First ledger to index; RefundVaults whose refunds are indexed |
 | `ANCHORER_SECRET` | `ReceiptAnchor` admin key, testnet only (refused on pubnet) |
 | `ANCHORER_SECRET_REF` | KMS reference to the anchorer key for pubnet (not supported yet) |

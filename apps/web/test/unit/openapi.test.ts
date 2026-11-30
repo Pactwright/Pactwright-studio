@@ -53,6 +53,10 @@ vi.mock("@/lib/ops/measure", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/ops/measure")>();
   return { ...actual, liveOpsHealthDeps: vi.fn(() => ({})), measureOpsHealth: vi.fn() };
 });
+vi.mock("@/lib/release-chain", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/release-chain")>();
+  return { ...actual, checkRelease: vi.fn(), submitThroughSponsor: vi.fn(), currentLedger: vi.fn() };
+});
 vi.mock("@/lib/ops/history", () => ({ recordProbeHistory: vi.fn(), shouldDeliverAlerts: vi.fn() }));
 vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 
@@ -64,6 +68,7 @@ import { GET as healthRoute } from "@/app/api/ops/health/route";
 import { GET as livenessRoute } from "@/app/api/ops/liveness/route";
 import { GET as pactRoute } from "@/app/api/pacts/[id]/route";
 import { GET as listPactsRoute } from "@/app/api/pacts/route";
+import { POST as releaseRoute } from "@/app/api/pacts/[id]/release/route";
 import { GET as syncRoute } from "@/app/api/sync/route";
 import { documentedOperations, openApiSpec, responseSchema, type Schema } from "@/app/api/_spec/openapi";
 import { toYaml } from "@/app/api/_spec/yaml";
@@ -73,6 +78,7 @@ import { verifyCertificateOnChain } from "@/lib/certificates";
 import { SyncFailuresError, sync } from "@/lib/indexer";
 import { syncWithHistory } from "@/lib/indexer/backfill";
 import { measureOpsHealth } from "@/lib/ops/measure";
+import { checkRelease, currentLedger, submitThroughSponsor } from "@/lib/release-chain";
 import { recordProbeHistory, shouldDeliverAlerts } from "@/lib/ops/history";
 import type { PactRow } from "@/lib/types";
 import { fromYaml } from "./openapi-yaml-reader";
@@ -362,6 +368,91 @@ describe("#83 the pact routes answer as documented", () => {
       500,
       await pactRoute(at(`/api/pacts/${PACT_ID}`), withId(PACT_ID))
     );
+  });
+});
+
+describe("ADR-021 the release route answers as documented", () => {
+  const PATH = "/api/pacts/{id}/release";
+  let caller = 0;
+  /** A fresh client and pact per call, so the throttle only answers where a test asks it to. */
+  const post = (id: string, client = `198.51.100.${(caller += 1)}`) =>
+    releaseRoute(new Request(`http://localhost/api/pacts/${id}/release`, { method: "POST", headers: { "x-forwarded-for": client } }), withId(id));
+  const pactId = (n: number) => n.toString(16).padStart(64, "0");
+  const releasable = { kind: "releasable", resourceFeeStroops: "100", restores: 0, transaction: "XDR" } as const;
+
+  beforeEach(() => {
+    process.env.STELLAR_NETWORK = "testnet";
+    process.env.STELLAR_RPC_URL = "https://rpc.example";
+    process.env.PACT_CONTRACT_ID = "CDUXJJUNYFILEYHE3LITANJEKCDFERNAABOSG75OWATFVM776BCMFEV6";
+    process.env.FACILITATOR_URL = "https://facilitator.example";
+    process.env.FACILITATOR_API_KEY = "k".repeat(32);
+    vi.mocked(currentLedger).mockResolvedValue({ ok: true, ledger: { sequence: 49999000, secondsPerLedger: 5, measured: false } });
+  });
+
+  it("POST answers 200 with the sponsor's transaction, and only after a clean simulation", async () => {
+    vi.mocked(checkRelease).mockResolvedValue(releasable);
+    vi.mocked(submitThroughSponsor).mockResolvedValue({ kind: "submitted", txHash: "f".repeat(64), feeStroops: 118340012 });
+    const body = (await answers("POST", PATH, 200, await post(pactId(1)))) as { transaction: string };
+
+    expect(body.transaction).toBe("f".repeat(64));
+    expect(vi.mocked(submitThroughSponsor).mock.calls[0][1]).toBe("XDR");
+  });
+
+  it("POST answers 400 for a bad id and 404 for a pact the contract does not have, sending nothing", async () => {
+    await answers("POST", PATH, 400, await post("nope"));
+    expect(checkRelease).not.toHaveBeenCalled();
+
+    vi.mocked(checkRelease).mockResolvedValue({ kind: "unknown-pact" });
+    await answers("POST", PATH, 404, await post(pactId(2)));
+    expect(submitThroughSponsor).not.toHaveBeenCalled();
+  });
+
+  it("POST answers 409 when the contract would refuse, with the ledger it opens at", async () => {
+    vi.mocked(checkRelease).mockResolvedValue({ kind: "closed-on-chain" });
+    await answers("POST", PATH, 409, await post(pactId(3)));
+
+    query.mockResolvedValue({ rows: [pactRow()] });
+    vi.mocked(checkRelease).mockResolvedValue({ kind: "not-releasable" });
+    const notYet = (await answers("POST", PATH, 409, await post(pactId(4)))) as { opensAtLedger: number; currentLedger: number };
+    expect(notYet).toMatchObject({ reason: "not-releasable", opensAtLedger: 50000001, currentLedger: 49999000 });
+
+    vi.mocked(checkRelease).mockResolvedValue({ kind: "rejected", code: 15 });
+    await answers("POST", PATH, 409, await post(pactId(5)));
+    expect(submitThroughSponsor).not.toHaveBeenCalled();
+  });
+
+  it("POST answers 429 with Retry-After for a second press on a pact that was just submitted", async () => {
+    vi.mocked(checkRelease).mockResolvedValue(releasable);
+    vi.mocked(submitThroughSponsor).mockResolvedValue({ kind: "submitted", txHash: "f".repeat(64), feeStroops: null });
+    await post(pactId(6));
+    const res = await post(pactId(6));
+
+    expect(res.headers.get("retry-after")).toBeTruthy();
+    await answers("POST", PATH, 429, res);
+    expect(submitThroughSponsor).toHaveBeenCalledOnce();
+  });
+
+  it("POST answers 502 when the sponsor declines or does not answer", async () => {
+    vi.mocked(checkRelease).mockResolvedValue(releasable);
+    vi.mocked(submitThroughSponsor).mockResolvedValue({ kind: "refused", status: 429, reason: "daily_fee_ceiling", retryAfterSeconds: 3600 });
+    const refused = (await answers("POST", PATH, 502, await post(pactId(7)))) as { error: string };
+    expect(refused.error).toContain("daily_fee_ceiling");
+
+    vi.mocked(submitThroughSponsor).mockResolvedValue({ kind: "unreachable", reason: "fetch failed" });
+    const lost = (await answers("POST", PATH, 502, await post(pactId(8)))) as { error: string };
+    expect(lost.error).not.toContain("fetch failed");
+  });
+
+  it("POST answers 503 when the chain cannot be asked, or no sponsor is configured — with the command to send it yourself", async () => {
+    vi.mocked(checkRelease).mockResolvedValue({ kind: "unreachable", reason: "ECONNREFUSED 10.0.0.4:8000" });
+    const down = (await answers("POST", PATH, 503, await post(pactId(9)))) as { error: string };
+    expect(down.error).not.toContain("10.0.0.4");
+
+    delete process.env.FACILITATOR_API_KEY;
+    vi.mocked(checkRelease).mockResolvedValue(releasable);
+    const noSponsor = (await answers("POST", PATH, 503, await post(pactId(10)))) as { command: string };
+    expect(noSponsor.command).toContain(`release --pact_id ${pactId(10)}`);
+    expect(submitThroughSponsor).not.toHaveBeenCalled();
   });
 });
 

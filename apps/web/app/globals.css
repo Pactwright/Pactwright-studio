@@ -1277,6 +1277,174 @@ code,
   color: var(--text);
 }
 
+/* ---------- Release clock and board (ADR-021) ---------- */
+
+.clock h2 {
+  margin-bottom: 6px;
+}
+
+.clock-now {
+  margin-top: 0;
+}
+
+.deadline-rail {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.deadline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 14px 16px 14px 18px;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--hairline-strong);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
+}
+
+.deadline[data-status="passed"] {
+  border-left-color: var(--faint);
+}
+
+.deadline[data-status="upcoming"] {
+  border-left-color: var(--brass);
+}
+
+.deadline .field-label {
+  grid-column: 1;
+}
+
+.deadline .value {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.deadline-when {
+  grid-column: 1 / -1;
+  color: var(--text-strong);
+}
+
+/* The status is in the words too; the mark only repeats it for a glance. */
+.deadline[data-status="passed"] .deadline-when::before {
+  content: "✓ ";
+  color: var(--muted);
+}
+
+.deadline[data-status="upcoming"] .deadline-when::before {
+  content: "◷ ";
+  color: var(--brass);
+}
+
+.deadline-meaning {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.clock-verdict {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline-strong);
+  border-left-width: 4px;
+  border-radius: 0 12px 12px 0;
+  background: var(--surface);
+}
+
+.clock-verdict h3 {
+  margin: 0 0 6px;
+}
+
+.clock-verdict p {
+  margin: 0;
+}
+
+.clock-verdict[data-tone="open"] {
+  border-color: var(--green-border);
+  border-left-color: var(--moss);
+  background: var(--green-subtle);
+}
+
+.clock-verdict[data-tone="waiting"] {
+  border-left-color: var(--brass);
+}
+
+.clock-verdict[data-tone="warning"] {
+  border-color: var(--amber-border);
+  border-left-color: var(--brass);
+  background: var(--amber-subtle);
+}
+
+.clock-verdict[data-tone="closed"],
+.clock-verdict[data-tone="unknown"] {
+  border-left-color: var(--faint);
+}
+
+.release-form {
+  margin-top: 16px;
+}
+
+.release-form[aria-busy="true"] .cta {
+  cursor: progress;
+}
+
+.release-fine-print {
+  margin-top: 8px;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.release-result {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--deep);
+}
+
+.release-result[data-tone="done"] {
+  border-color: var(--green-border);
+}
+
+.release-result[data-tone="failed"] {
+  border-color: var(--amber-border);
+}
+
+.release-result p + p {
+  margin-top: 6px;
+}
+
+.release-command {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--step--1);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* On the board these are subsections of the page title, not page-level sections. */
+.board .doc-section > h2 {
+  font-size: var(--step-2);
+}
+
+.board .doc-section {
+  margin-top: 36px;
+}
+
+.board-unsorted {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 720px) {
