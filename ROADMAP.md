@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | Last updated | 2026-11-30 |
-| Progress | **36 / 40 tasks (90%)** |
+| Progress | **37 / 41 tasks (90%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 22 | 18 | 82% |
+| Phase 5 — Studio MVP | 23 | 19 | 83% |
 | Phase 7 — v1 | 7 | 7 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 4 | 4 | 100% |
@@ -61,6 +61,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-20** Network stats: pacts by outcome, money returned against money paid, median time to a verdict — core · M · S-05 · `feat/stats-and-reputation` (2026-11-30) · `/stats`, counted from the index; empty, unreadable and no-verdict states each say what they are
 - [x] **S-21** A seller's public record from real outcomes, and a badge that shows it — core · M · S-20 · `feat/stats-and-reputation` (2026-11-30) · `/seller/<address>` and `/badge/<address>`; no percentage below 10 closed pacts
 - [x] **S-22** Feeds of state changes for the index, a seller and a pact — core · T · S-05 · `feat/stats-and-reputation` (2026-11-30) · Atom at `/feed.xml`, `/seller/<address>/feed.xml`, `/pact/<id>/feed.xml`
+- [x] **S-23** Verdict viewer: the signed envelope behind a pact's verdict, the rules that fired, and its checks run again in the browser — core · M · S-06 · FR-V9 · `feat/verdict-viewer` (2026-11-30) · The envelope does not name the model, and the page says so
 
 ## Phase 7 — v1
 
@@ -90,6 +91,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-11-30 | `feat/verdict-viewer` | S-23 (new, `[x]`) | A pact page showed that a verdict happened and nothing about why. `verdicts.envelope` holds the on-chain event, not the Witness envelope, so the page now fetches the envelope from `VERIFIER_URL/v1/envelopes/<hash>` by the hash the contract stored and shows the verifier, the rule set, each rule's result and reading, and the evidence hashes. Five checks, each a sentence: proof hash, signature, same pact, same condition, same decision; "Verified" is said only when all five hold. That matters on testnet today: the hosted verifier answers the hash recorded for pact `40725564…` with a validly signed envelope for pact `2bda4ddd…` (the collision ADR-018 describes), and the page calls that "a valid envelope, but for a different pact". `lib/envelope.ts` re-implements Witness's canonical JSON, proof hash and ed25519 signing payload on Web Crypto alone, so the same file runs on the server and, behind a button, in the visitor's browser with nothing sent anywhere; it is tested against a real envelope the hosted verifier signed. States: no verdict (no section), no verifier configured, no hash on-chain, 404, verifier unreachable, not JSON, not an envelope, a browser without Ed25519. The model is not in the envelope, and the page says that instead of guessing. 541 unit tests (14 new), 130 e2e; checked in a browser against the hosted verifier for both the matching and the colliding pact. |
 | 2026-11-30 | `feat/stats-and-reputation` | S-20, S-21, S-22 (new, `[x]`) | Four read-only surfaces over one module, `lib/stats.ts`. `/stats` groups the index by mode and state, sums money to sellers and to buyers exactly (decimal strings through stroops, never a float), and gives the median ledgers from opening to a verdict and to closing with the sample size beside each. `/seller/<address>` is the same counts for one seller; a rate is shown only from 10 closed pacts, because one refund in three is not a 33% refund rate, and below that the page shows counts and says why. `/badge/<address>` draws that record as an SVG, follows the same rule, and answers an image for every failure so an embed never shows a broken picture (failures are `no-store`). Atom feeds at `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`: an entry's id includes the state so a reader shows a pact again when it moves, and `updated` is when Studio recorded the change, said in the feed's subtitle, since events carry a ledger and no clock. No webhooks: they need subscriptions and retries, and feeds cover the need without stored state. An exact-refund pact in state `funded` is never called "in escrow". The axe audit caught two faults before merge (notes outside `dt`/`dd` in a definition list; a link whose label did not match its text). 527 unit tests (26 new), 126 e2e (22 new) including axe on `/stats` and `/seller/<address>` at desktop and 390 px. |
 | 2026-11-30 | `docs/readme-plain-language` | — | README rewritten in plainer language: emoji and title case removed from headings, dashes and decorative bold replaced, a few staged sentences stated directly. No fact, number or link target changed except the in-page anchors that followed the heading names; the status column of "What works today" is words only, and the Deploy paragraph is split into three with every measured figure kept. 501 unit tests pass, including the three that read the README. |
 | 2026-11-30 | `feat/release-clock` (deps) | — | Next.js 16.4.3 → 16.4.5. `pnpm audit --prod` listed moderate advisories against 16.4.3 (cache leaks across root params, cookie exposure on Edge routes, response injection when self-hosted, an image SVG bypass), all patched in 16.4.5; the audit now reports no known vulnerabilities. Typecheck, 501 unit tests, the build and 104 e2e tests pass on the new version. |

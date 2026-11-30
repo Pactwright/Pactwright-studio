@@ -84,3 +84,20 @@ test.describe("POST /api/pacts/{id}/release (ADR-021)", () => {
     expect(JSON.stringify(body)).not.toContain("STELLAR_RPC_URL");
   });
 });
+
+test.describe("Verdict section on the pact page", () => {
+  test("a pact with a recorded verdict shows the on-chain decision, and says why there is no envelope without a verifier", async ({ page }) => {
+    test.skip(!!process.env.VERIFIER_URL, "this Studio is connected to a verifier");
+    await page.goto(`/pact/${SETTLED}`);
+
+    const panel = page.getByTestId("verdict-panel");
+    await expect(panel).toContainText("The contract recorded ALLOW");
+    await expect(panel.getByTestId("envelope-no-verifier")).toContainText("isn't connected to a verifier");
+    await expect(panel.getByRole("button")).toHaveCount(0);
+  });
+
+  test("a pact with no verdict has no verdict section", async ({ page }) => {
+    await page.goto(`/pact/${FUNDED}`);
+    await expect(page.getByTestId("verdict-panel")).toHaveCount(0);
+  });
+});
