@@ -96,6 +96,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Network stats | Working | [`/stats`](apps/web/app/stats/page.tsx): pacts by mode and state, money paid to sellers against money returned to buyers, and the median ledgers from opening to a verdict and to closing. Counted from the index on each request |
 | Seller record and badge | Working | [`/seller/<address>`](apps/web/app/seller/%5Baddress%5D/page.tsx): a seller's closed pacts, full refunds, verdicts and time to close. Percentages appear only from 10 closed pacts; below that the page shows counts. `/badge/<address>` is the same record as an embeddable SVG |
 | Verdict viewer | Working | On a pact page, once a verdict is recorded: the on-chain decision, then the verifier's signed envelope fetched by the hash the contract stored, with the rules that fired, the evidence hashes, and five checks (proof hash, signature, same pact, same condition, same decision). A button re-runs the hash and signature checks in the visitor's browser with Web Crypto. Needs `VERIFIER_URL`; without it the page shows the on-chain verdict and says why there is no envelope |
+| Playground | Built, off by default | [`/try`](apps/web/app/try/page.tsx): a visitor opens a real 0.10 USDC pact with Studio's demo account as the buyer, then watches its deadlines and release. Needs `DEMO_BUYER_SECRET` and `DEMO_SELLER_ADDRESS`; refuses on pubnet. Tested on a local network, not yet on testnet ([ADR-023](docs/adr/ADR-023-playground-demo-buyer.md)) |
 | Feeds | Working | Atom feeds of state changes: `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`. Entry times are when Studio recorded the change, since events carry a ledger and no clock |
 | Merchant dashboard, principal view | Seeded data | No sign-in yet |
 | Ops health probes | Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
@@ -137,6 +138,7 @@ deployed, and the verifier), use the local stack: `pnpm stack:up`, then `pnpm st
 | `VERIFIER_URL` | The verifier whose verdict counters feed the `verifier_error_rate` probe (`/api/ops/health`) |
 | `SPONSOR_ACCOUNT` | Address the low-balance probe watches, when the signing key is not in the environment (pubnet) |
 | `CRON_SECRET` | Protects `/api/sync` and `/api/anchor` |
+| `DEMO_BUYER_SECRET`, `DEMO_SELLER_ADDRESS` | Optional, test networks only. Turns on `/try`: the secret of a funded demo account with test USDC, and the account named as seller. The demo account must hold nothing else and must not be the anchorer |
 | `STUDIO_PUBLIC_URL` | Optional. The public origin used for absolute links in feeds and the badge embed snippet; defaults to the request's own origin |
 | `OPS_ALERT_WEBHOOK` | External webhook endpoint for delivering CRITICAL ops alerts (Slack/Discord/JSON) |
 | `PROBE_MIN_SPONSOR_BALANCE_XLM` | Minimum XLM balance threshold for sponsor account (default: 10) |
@@ -158,6 +160,7 @@ The routes the app serves, described for programs in [`docs/openapi.yaml`](docs/
 | `/` | Page | Pact lookup and the latest pacts |
 | `/pact/[id]` | Page | Public pact timeline (`/pact?id=…` redirects here, so lookup works without JavaScript) |
 | `/verify` | Page | Certificate viewer: offline proof plus on-chain status |
+| `/try` | Page | Playground: open a demo pact without a wallet |
 | `/stats` | Page | Outcomes, money flow and verdict timing across the index |
 | `/seller/[address]` | Page | One seller's public record, with its badge |
 | `/badge/[address]` | Image | The seller badge as SVG; failures are images too, and are never cached |

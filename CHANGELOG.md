@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- Playground at `/try`: a visitor opens a real demo pact with Studio's demo account, on test networks only and off by default (S-24, ADR-023).
 - Local stack: `pnpm stack:up` starts Postgres, a private Stellar network with the contracts deployed, and the verifier; `STELLAR_NETWORK=local` is accepted with its own passphrase and a local RPC (XC-17, ADR-022). The release simulation now reaches a plain-http RPC.
 - Verdict viewer on the pact page: the verifier's signed envelope, the rules that fired, and its checks, re-runnable in the browser (S-23).
 - Network stats at `/stats`, a public seller record at `/seller/<address>` with an embeddable SVG badge at `/badge/<address>`, and Atom feeds of state changes (S-20, S-21, S-22). New optional `STUDIO_PUBLIC_URL`.
