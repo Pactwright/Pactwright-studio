@@ -51,4 +51,6 @@ Studio may sign exactly one call, `open`, with a dedicated demo buyer key, under
 - After opening, the server action runs one indexer pass so the pact's page exists at once. If that pass
   fails, the pact still exists and the page says it will appear after the next sync.
 - Tested on a local network (ADR-022): two pacts opened from a browser and indexed, a third refused for
-  lack of funds. Not yet run on testnet: that needs a funded demo account there.
+  lack of funds. Then on testnet, from a local Studio: pact `455d0b99…cb5c`, transaction `e99e24ed…99dc`, ledger
+  6,008,423. That open cost about 10.4 XLM in fees, because the contract's entries had been archived and the
+  call restored them; the demo account needs XLM for that after any quiet month.
