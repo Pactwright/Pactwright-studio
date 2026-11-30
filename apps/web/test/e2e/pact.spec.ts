@@ -24,6 +24,7 @@ test.describe("Pact Page (ROADMAP S-09)", () => {
     const header = page.getByRole("navigation", { name: "Studio" });
     await expect(header.getByRole("link", { name: "Ledger" })).toHaveAttribute("href", "/pacts");
     await expect(header.getByRole("link", { name: "Release" })).toHaveAttribute("href", "/release");
+    await expect(header.getByRole("link", { name: "Stats" })).toHaveAttribute("href", "/stats");
     await expect(header.getByRole("link", { name: "Verify" })).toHaveAttribute("href", "/verify");
     await expect(header.getByRole("link", { name: "Sellers" })).toHaveAttribute("href", "/merchant");
     await expect(header.getByRole("link", { name: "Budgets" })).toHaveAttribute("href", "/principal");

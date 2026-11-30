@@ -1210,7 +1210,17 @@ code,
   color: var(--text-strong);
 }
 
-.stat small {
+/* A tile's value and note are <dd>s; the browser's 40px list indent has no business here. */
+.stat dd {
+  margin-left: 0;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+.stat small,
+.stat .stat-note {
   display: block;
   margin-top: 4px;
   color: var(--faint);
@@ -1427,6 +1437,28 @@ code,
   font-size: var(--step--1);
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* A share-of-total bar inside a table cell: the number is the content, the bar repeats it. */
+.share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+}
+
+.share-bar {
+  display: block;
+  height: 8px;
+  max-width: calc(100% - 48px);
+  border-radius: 4px;
+  background: var(--bone);
+}
+
+.share-label {
+  font-family: var(--mono-face);
+  font-size: var(--step--1);
+  color: var(--muted);
 }
 
 /* On the board these are subsections of the page title, not page-level sections. */
