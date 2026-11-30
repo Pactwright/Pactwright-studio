@@ -116,12 +116,16 @@ pnpm db:migrate               # creates the schema
 pnpm db:seed                  # loads fixture pacts, receipts and accounts
 ```
 
+To run everything on your own machine instead (Postgres, a private Stellar network with the contracts
+deployed, and the verifier), use the local stack: `pnpm stack:up`, then `pnpm stack:dev` and
+`pnpm stack:demo`. It needs Docker and the Stellar CLI; [dev/stack/README.md](dev/stack/README.md) has the details.
+
 ### 2. Configuration
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | Managed Postgres connection string |
-| `STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL` | Network. Startup fails if these are incomplete or inconsistent |
+| `STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL` | Network: `testnet`, `pubnet` or `local`. Startup fails if these are incomplete or inconsistent. `local` needs its own passphrase and an RPC on this machine (ADR-022) |
 | `HISTORY_RPC_URL` / `HISTORY_SOURCE_URL` | Backfill when the cursor falls outside RPC retention: an archival Stellar RPC, or an HTTP service returning base64-XDR events and `scannedThroughLedger` |
 | `PACT_CONTRACT_ID`, `RECEIPT_ANCHOR_ID`, `FACILITATOR_URL` | What to index and where to anchor ([addresses](https://github.com/Pactwright/Pactwright-contracts/blob/main/DEPLOYMENTS.md)) |
 | `FACILITATOR_API_KEY` | Optional. With `FACILITATOR_URL`, lets Studio hand a checked `release` to the facilitator's `/pact/submit`, which pays the fee. Unset, the release button is replaced by the CLI command and nothing is sent |

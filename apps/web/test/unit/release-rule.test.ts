@@ -135,5 +135,9 @@ describe("words for people", () => {
     expect(cmd).toContain("--id CPACT");
     expect(cmd).toContain("--network testnet");
     expect(cmd).toContain(`release --pact_id ${"ab".repeat(32)}`);
+
+    const local = releaseCommand("CPACT", "ab".repeat(32), { rpcUrl: "http://127.0.0.1:8000/rpc", passphrase: "Standalone Network ; February 2017" });
+    expect(local).toContain('--rpc-url http://127.0.0.1:8000/rpc --network-passphrase "Standalone Network ; February 2017"');
+    expect(local).not.toContain("--network testnet");
   });
 });

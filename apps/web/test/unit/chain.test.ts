@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nativeToScVal, rpc } from "@stellar/stellar-sdk";
-import { contractEvents, paginateContractEvents, type ChainConfig, type RpcEventPage } from "@/lib/chain";
+import { chainConfig, contractEvents, networkPassphrase, paginateContractEvents, type ChainConfig, type RpcEventPage } from "@/lib/chain";
 
 const config: ChainConfig = {
   rpcUrl: "http://127.0.0.1:8000/soroban-testnet",
@@ -150,5 +150,35 @@ describe("contractEvents", () => {
     expect(asked[0]).not.toHaveProperty("cursor");
     expect(asked[1]).toMatchObject({ cursor: "c1" });
     expect(asked[1]).not.toHaveProperty("startLedger");
+  });
+});
+
+describe("networkPassphrase (ADR-022): a local network for development", () => {
+  const LOCAL = "Standalone Network ; February 2017";
+
+  it("keeps testnet and pubnet exactly as they were", () => {
+    expect(networkPassphrase("testnet", undefined, "https://rpc.example")).toBe("Test SDF Network ; September 2015");
+    expect(networkPassphrase("pubnet", undefined, "https://rpc.example")).toBe("Public Global Stellar Network ; September 2015");
+    expect(() => networkPassphrase("testnet", LOCAL, "https://rpc.example")).toThrow("does not match");
+    expect(() => networkPassphrase("mainnet", undefined, "https://rpc.example")).toThrow("testnet, pubnet or local");
+  });
+
+  it("accepts local only with its own passphrase and an RPC on this machine", () => {
+    expect(networkPassphrase("local", LOCAL, "http://localhost:8000/rpc")).toBe(LOCAL);
+    expect(networkPassphrase("local", LOCAL, "http://127.0.0.1:8000/rpc")).toBe(LOCAL);
+    expect(networkPassphrase("local", LOCAL, "http://stellar:8000/rpc")).toBe(LOCAL);
+  });
+
+  it("refuses local without a passphrase, with a real network's passphrase, or with a remote RPC", () => {
+    expect(() => networkPassphrase("local", undefined, "http://localhost:8000/rpc")).toThrow("has no default");
+    expect(() => networkPassphrase("local", "Test SDF Network ; September 2015", "http://localhost:8000/rpc")).toThrow("cannot use the testnet or pubnet passphrase");
+    expect(() => networkPassphrase("local", "Public Global Stellar Network ; September 2015", "http://localhost:8000/rpc")).toThrow("cannot use");
+    expect(() => networkPassphrase("local", LOCAL, "https://soroban-testnet.stellar.org")).toThrow("needs an RPC on this machine");
+    expect(() => networkPassphrase("local", LOCAL, "not a url")).toThrow("is not a URL");
+  });
+
+  it("is what chainConfig uses", () => {
+    const env = { STELLAR_NETWORK: "local", STELLAR_NETWORK_PASSPHRASE: LOCAL, STELLAR_RPC_URL: "http://localhost:8000/rpc", PACT_CONTRACT_ID: "C1", RECEIPT_ANCHOR_ID: "C2" } as unknown as NodeJS.ProcessEnv;
+    expect(chainConfig(env).networkPassphrase).toBe(LOCAL);
   });
 });

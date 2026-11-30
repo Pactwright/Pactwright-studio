@@ -6,7 +6,7 @@
  * call that simulated cleanly is handed to the sponsor. Nothing is ever sent on the index's word alone.
  */
 import { getPactById } from "@/lib/pacts";
-import { releaseCommand, releaseWindow } from "@/lib/release";
+import { cliNetwork, releaseCommand, releaseWindow } from "@/lib/release";
 import {
   checkRelease,
   currentLedger,
@@ -89,8 +89,7 @@ export async function attemptRelease(rawId: string, client: string, deps: Attemp
   const sponsor = sponsorConfig(env);
   if (!sponsor) {
     throttle.unlock(`pact:${pactId}`);
-    const network = env.STELLAR_NETWORK?.trim() === "pubnet" ? "pubnet" : "testnet";
-    return { kind: "no-sponsor", command: releaseCommand(chain.config.pactContractId, pactId, network) };
+    return { kind: "no-sponsor", command: releaseCommand(chain.config.pactContractId, pactId, cliNetwork(env, chain.config)) };
   }
 
   const sent = await submitThroughSponsor(sponsor, check.transaction, deps.fetchImpl);

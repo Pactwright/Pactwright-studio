@@ -1,0 +1,61 @@
+# The services the local stack needs that are not this repo: a database and a Stellar network.
+# Studio itself runs on your machine with `pnpm dev`, so edits show up without a rebuild.
+# Started by dev/stack/up.sh; ports can be moved with the STACK_* variables it documents.
+name: pactwright-stack
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: pactwright
+      POSTGRES_PASSWORD: pactwright
+      POSTGRES_DB: pactwright
+    ports:
+      - "127.0.0.1:${STACK_POSTGRES_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pactwright -d pactwright"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # A private Stellar network with Soroban RPC and a friendbot. It starts empty on every `up`:
+  # nothing here is persisted, so the contracts are deployed again each time.
+  stellar:
+    image: stellar/quickstart:latest
+    command: ["--local"]
+    ports:
+      - "127.0.0.1:${STACK_STELLAR_PORT:-8000}:8000"
+
+  # The verifier, built from a Pactwright-Kit checkout. Only started when up.sh finds one
+  # (profile "verifier"). It serves /health and stored envelopes with the placeholder model key;
+  # judging a delivery needs a real key in VERIFIER_LLM_API_KEY.
+  verifier:
+    profiles: ["verifier"]
+    build:
+      context: ${STACK_KIT_DIR:-../../../pactwright-kit}
+      dockerfile: services/verifier/Dockerfile
+    environment:
+      VERIFIER_PROVIDER: ${VERIFIER_PROVIDER:-openai}
+      VERIFIER_MODEL: ${VERIFIER_MODEL:-placeholder-model}
+      VERIFIER_LLM_API_KEY: ${VERIFIER_LLM_API_KEY:-placeholder-not-a-real-key}
+      VERIFIER_SECRET_KEY: ${STACK_VERIFIER_SECRET:-}
+      VERIFIER_PUBLIC_URL: http://localhost:${STACK_VERIFIER_PORT:-8787}
+      FACILITATOR_URL: http://localhost:4022
+      EVIDENCE_BUCKET_URL: http://localhost:4023/
+      STELLAR_RPC_URL: http://stellar:8000/rpc
+      STELLAR_NETWORK_PASSPHRASE: "Standalone Network ; February 2017"
+      PACT_CONTRACT_ID: ${STACK_PACT_CONTRACT_ID:-}
+      # Its own database in the stack's Postgres: the image runs in production mode, which keeps
+      # envelopes in Postgres so they survive a restart.
+      DATABASE_URL: postgres://pactwright:pactwright@postgres:5432/verifier
+      PORT: "8787"
+    ports:
+      - "127.0.0.1:${STACK_VERIFIER_PORT:-8787}:8787"
+    depends_on:
+      - stellar
+      - postgres
+
+volumes:
+  pgdata:

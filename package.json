@@ -11,6 +11,11 @@
     "test": "pnpm --filter web test",
     "typecheck": "pnpm --filter web typecheck",
     "db:migrate": "node migrations/migrate.mjs",
-    "db:seed": "node migrations/seed.mjs"
+    "db:seed": "node migrations/seed.mjs",
+    "stack:up": "bash dev/stack/up.sh",
+    "stack:demo": "bash dev/stack/demo.sh",
+    "stack:dev": "bash dev/stack/dev.sh",
+    "stack:sync": "bash dev/stack/sync.sh",
+    "stack:down": "bash dev/stack/down.sh"
   }
 }

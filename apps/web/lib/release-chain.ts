@@ -196,6 +196,8 @@ const buildRelease: BuildRelease = ({ contractId, pactId, networkPassphrase, rpc
     args: [xdr.ScVal.scvBytes(Buffer.from(pactId, "hex"))],
     networkPassphrase,
     rpcUrl,
+    // A local development network is plain http; the SDK refuses that unless told (ADR-022).
+    allowHttp: rpcUrl.startsWith("http://"),
     parseResultXdr: (r: xdr.ScVal) => r,
   });
 

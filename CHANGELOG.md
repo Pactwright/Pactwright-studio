@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- Local stack: `pnpm stack:up` starts Postgres, a private Stellar network with the contracts deployed, and the verifier; `STELLAR_NETWORK=local` is accepted with its own passphrase and a local RPC (XC-17, ADR-022). The release simulation now reaches a plain-http RPC.
 - Verdict viewer on the pact page: the verifier's signed envelope, the rules that fired, and its checks, re-runnable in the browser (S-23).
 - Network stats at `/stats`, a public seller record at `/seller/<address>` with an embeddable SVG badge at `/badge/<address>`, and Atom feeds of state changes (S-20, S-21, S-22). New optional `STUDIO_PUBLIC_URL`.
 - Deadline clock on the pact page, the `/release` board and `POST /api/pacts/{id}/release`: anyone can return escrow the contract says is due, checked on-chain first and paid for by the facilitator (S-19, ADR-021). New optional `FACILITATOR_API_KEY`.
