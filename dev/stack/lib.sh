@@ -22,7 +22,10 @@ compose_command() {
 # The stellar CLI with its keys and networks kept inside this repo, never in ~/.config/stellar.
 sc() { stellar --config-dir "$STATE/stellar" "$@"; }
 
-port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+# True when something accepts connections on that port of this machine. Node is already required (pnpm).
+port_in_use() {
+  node -e 'const s=require("node:net").connect(Number(process.argv[1]),"127.0.0.1");s.once("connect",()=>{s.destroy();process.exit(0)});s.once("error",()=>process.exit(1));setTimeout(()=>process.exit(1),1500)' "$1" 2>/dev/null
+}
 own_port() { docker ps --filter "label=com.docker.compose.project=pactwright-stack" --format '{{.Ports}}' | grep -q ":$1->"; }
 http_ok() { curl -fsS -m 5 -o /dev/null "$1" 2>/dev/null; }
 rpc_call() { curl -fsS -m 5 -X POST "$1" -H 'content-type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$2\"}" 2>/dev/null; }
