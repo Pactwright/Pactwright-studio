@@ -16,8 +16,8 @@
 <p align="center">
   <a href="https://pactwright-studio.vercel.app"><strong>Open Studio</strong></a> ·
   <a href="https://pactwright.github.io/docs/"><strong>Documentation</strong></a> ·
-  <a href="#-quick-start"><strong>Quick start</strong></a> ·
-  <a href="#-anchoring-and-dashboards"><strong>Anchoring</strong></a> ·
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#anchoring-and-dashboards"><strong>Anchoring</strong></a> ·
   <a href="https://github.com/Pactwright/Pactwright-studio/releases/download/v0.1.0-rc.1/brag.mp4"><strong>Watch Film (1080p)</strong></a>
 </p>
 
@@ -27,7 +27,7 @@
   </a>
 </p>
 
-> 🔊 **Turn sound on.** [Download or watch the full film (1080p, 60 fps, with music & sound)](https://github.com/Pactwright/Pactwright-studio/releases/download/v0.1.0-rc.1/brag.mp4)  
+> [Watch the full film (1080p, 60 fps, with music and sound)](https://github.com/Pactwright/Pactwright-studio/releases/download/v0.1.0-rc.1/brag.mp4)  
 > *One agent, four purchases, four different endings on Stellar testnet: paid pro rata for 3 of 4 pages, refunded for a tortilla recipe, refunded when nobody answered, and half refunded after a dispute.*
 
 > [!IMPORTANT]
@@ -36,9 +36,9 @@
 > 5 minutes ([Deploy](#deploy)); every proof verifies on-chain with `verify_receipt`. Testnet only, not
 > audited. The seller and agent-budget pages still show sample data. [What works today](#what-works-today) has the details.
 
-## 📖 Overview
+## Overview
 
-An escrow contract settles the money, but people still need to *see* what happened and to *prove* it later. Studio is the public face of a pact: it follows the contract on-chain, renders one page per purchase, and turns each final outcome into a receipt that anyone can check without trusting Studio, GitHub, or whoever happens to be hosting the page.
+An escrow contract settles the money, but people still need to see what happened and prove it later. Studio follows the contract on-chain, renders one page per purchase, and turns each final outcome into a receipt that anyone can check without trusting Studio, GitHub or whoever hosts the page.
 
 | Question | Without Studio | With Studio |
 |---|---|---|
@@ -48,23 +48,23 @@ An escrow contract settles the money, but people still need to *see* what happen
 | "How is my business doing?" | Spreadsheet the events | Merchant dashboard: revenue, refund and dispute rates, cost per route |
 | "What are my agents spending?" | Track every wallet by hand | Principal view: budgets and live pacts per agent |
 
-The interface keeps three objects that carry meaning: the Pactwright **seal**, which presses in when a certificate verifies; **stamps** for a pact's state (teal when the money moved as agreed, rose when it came back, indigo while it is in escrow); and the timeline as a **chain of blocks**, each labelled with its ledger. Amounts and events are in plain words ("1.00 USDC to the seller, 0.00 USDC back to the buyer"). It works without JavaScript for lookup, respects reduced motion, and has been audited at phone, tablet and desktop sizes, including at 200% text.
+The interface keeps three objects that carry meaning: the Pactwright seal, which presses in when a certificate verifies; stamps for a pact's state (teal when the money moved as agreed, rose when it came back, indigo while it is in escrow); and the timeline as a chain of blocks, each labelled with its ledger. Amounts and events are in plain words ("1.00 USDC to the seller, 0.00 USDC back to the buyer"). It works without JavaScript for lookup, respects reduced motion, and has been audited at phone, tablet and desktop sizes, including at 200% text.
 
-### 🏗️ Architecture
+### Architecture
 
-Five parts, and only one of them can move money (it cannot — the contract does):
+Five parts. None of them can move a pact's money; only the contract does.
 
-1. **Indexer** — reads `pact` and `RefundVault` events from Stellar RPC on a schedule, keeps one cursor per source, and writes idempotently, so a re-run never double-counts. If the cursor falls behind RPC retention it backfills from an archival RPC or an HTTP history source, and raises an alert at 50% of the retention window.
-2. **Receipt leaves** — when a pact reaches a final state (settled, released or refunded), its outcome is hashed into a leaf covering who paid whom, how much, and in which transaction. The leaf is byte for byte the contract's `receipt_leaf`, tested against its vectors, and every receipt keeps its leaf inputs so anyone can recompute it.
-3. **Anchorer** — collects pending leaves into a sorted-pair SHA-256 Merkle tree in Accensa's `ReceiptAnchor` format, bounded by a maximum batch size and a minimum interval. Each batch is recorded as a plan before it is sent; the next run reconciles plans against the chain first, so a batch is never anchored twice or lost.
-4. **Certificate** — the receipt plus the sibling hashes from leaf to root. Recompute the root offline and compare it with the anchored one; that is the whole proof, and it needs nothing from Studio.
-5. **Web app** — a Next.js app over the same Postgres: public timeline, certificate viewer, merchant and principal dashboards, and an ops health route.
+1. The indexer reads `pact` and `RefundVault` events from Stellar RPC on a schedule, keeps one cursor per source, and writes idempotently, so a re-run never double-counts. If the cursor falls behind RPC retention it backfills from an archival RPC or an HTTP history source, and raises an alert at 50% of the retention window.
+2. Receipt leaves: when a pact reaches a final state (settled, released or refunded), its outcome is hashed into a leaf covering who paid whom, how much, and in which transaction. The leaf is byte for byte the contract's `receipt_leaf`, tested against its vectors, and every receipt keeps its leaf inputs so anyone can recompute it.
+3. The anchorer collects pending leaves into a sorted-pair SHA-256 Merkle tree in Accensa's `ReceiptAnchor` format, bounded by a maximum batch size and a minimum interval. Each batch is recorded as a plan before it is sent; the next run reconciles plans against the chain first, so a batch is never anchored twice or lost.
+4. The certificate is the receipt plus the sibling hashes from leaf to root. Recompute the root offline and compare it with the anchored one. The proof needs nothing from Studio.
+5. The web app is a Next.js app over the same Postgres: public timeline, certificate viewer, merchant and principal dashboards, and an ops health route.
 
 | Path | What |
 |---|---|
 | [`apps/web/app`](apps/web/app) | Next.js pages and API routes |
 | [`apps/web/lib/indexer`](apps/web/lib/indexer) | Event sources, decoding, cursor, backfill |
-| [`apps/web/lib/anchorer`](apps/web/lib/anchorer) | Reconcile → batch → anchor → proofs (core-team path) |
+| [`apps/web/lib/anchorer`](apps/web/lib/anchorer) | Reconcile, batch, anchor, proofs (core-team path) |
 | [`apps/web/lib/verify.ts`](apps/web/lib/verify.ts) | Receipt leaves and offline proof verification |
 | [`apps/web/lib/ops`](apps/web/lib/ops) | Monitoring signals |
 | [`apps/web/components`](apps/web/components) | Timeline, certificate card, transaction links |
@@ -73,7 +73,7 @@ Five parts, and only one of them can move money (it cannot — the contract does
 | [`templates/pollar-studio`](templates/pollar-studio) | Storefront template for Pollar Studio sellers |
 | [`docs`](docs) | PRD, architecture, essentials, project structure |
 
-## 📊 Anchoring and dashboards
+## Anchoring and dashboards
 
 How a receipt becomes provable, the trust model, and the anchoring and dashboard details are in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
@@ -81,24 +81,24 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 
 | Piece | Status | Notes |
 |---|---|---|
-| Postgres schema and migrations | ✅ Working | `001_core.sql` through `005_deferred_events.sql`. Each file is applied once; the runner records what it applied |
-| Indexer: Stellar RPC `getEvents` | ✅ Testnet | `pact` events and RefundVault refunds, one cursor per source, one database transaction per event, idempotent |
-| Out-of-order events | ✅ Working | A refund whose pact isn't indexed yet can't be written (`pact_events.pact_id` references `pacts`), so it is held in `deferred_events` and retried at the end of every pass — never dropped, and never a reason to stall the source's cursor |
-| Receipt leaves | ✅ Working | Byte for byte as the contract's `receipt_leaf`, tested against its vectors. Each receipt keeps its leaf inputs so anyone can recompute it |
-| Anchorer: `anchor_batch` | ✅ Testnet | Real transactions signed by the ReceiptAnchor admin key. Batch 1: 9 receipts, [`be51068e…`](https://stellar.expert/explorer/testnet/tx/be51068eea65b8f47799253ca45bd5e5d9c014d7cae0b873f19150658d8edfb0) |
-| Crash safety | ✅ Working | Each batch is recorded as a plan before it's sent; the next run settles plans against the chain, so a batch is never anchored twice or lost |
-| Certificates | ✅ Testnet | Every anchored proof verifies offline and with ReceiptAnchor's own `verify_receipt` |
-| Lag alerting | ✅ Working | Alert past 11394 ledgers (~15.8 h) — twice the worst gap the scheduler actually delivers — capped at 50% of RPC retention. Field by field in [Ops health](#ops-health) |
-| Backfill from a history source | ✅ Working | If the cursor falls outside RPC retention, `sync` backfills from an archival RPC (`HISTORY_RPC_URL`) or an HTTP history source; without one it stops with an error rather than skip events |
-| M0 pacts | 🚧 Not yet | M0 pacts aren't opened on-chain, so Studio must learn of them from the facilitator — the third source `S-02` names and studio#50 is about adding. Until that source exists their refunds stay in `deferred_events`, counted and retried each pass, so nothing is lost when it arrives |
-| Home page, pact timeline, certificate viewer | ✅ Testnet | Live; Playwright end-to-end tests. Checked at phone, tablet and desktop sizes |
-| Deadline clock and release board | 🧪 Built, not deployed | Each pact page shows both deadlines in plain time, who can move the money now, and — once the contract allows it — a way for anyone to return the escrow to the buyer. [`/release`](apps/web/app/release/page.tsx) lists every escrow pact that is due. Studio simulates `release` on-chain before offering or sending anything, and the sponsoring facilitator pays; without `FACILITATOR_API_KEY` the page gives the CLI command instead. Checked against testnet with a stand-in sponsor; the real sponsored send has not been run ([ADR-021](docs/adr/ADR-021-release-clock.md)) |
-| Merchant dashboard, principal view | 🧪 Seeded data | No sign-in yet |
-| Ops health probes | ✅ Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
-| Pollar Studio storefront template | ✅ Template | `templates/pollar-studio`, built with the public Pollar SDK only |
-| Hosted deployment | ✅ Testnet | [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app) on Vercel. The [`studio-cron`](.github/workflows/studio-cron.yml) workflow drives syncs and hourly anchoring; the syncs that actually arrive are measured at 8.3 a day, not every 5 minutes ([Deploy](#deploy)) |
+| Postgres schema and migrations | Working | `001_core.sql` through `005_deferred_events.sql`. Each file is applied once; the runner records what it applied |
+| Indexer: Stellar RPC `getEvents` | Testnet | `pact` events and RefundVault refunds, one cursor per source, one database transaction per event, idempotent |
+| Out-of-order events | Working | A refund whose pact isn't indexed yet can't be written (`pact_events.pact_id` references `pacts`), so it is held in `deferred_events` and retried at the end of every pass. It is never dropped and never stalls the source's cursor |
+| Receipt leaves | Working | Byte for byte as the contract's `receipt_leaf`, tested against its vectors. Each receipt keeps its leaf inputs so anyone can recompute it |
+| Anchorer: `anchor_batch` | Testnet | Real transactions signed by the ReceiptAnchor admin key. Batch 1: 9 receipts, [`be51068e…`](https://stellar.expert/explorer/testnet/tx/be51068eea65b8f47799253ca45bd5e5d9c014d7cae0b873f19150658d8edfb0) |
+| Crash safety | Working | Each batch is recorded as a plan before it's sent; the next run settles plans against the chain, so a batch is never anchored twice or lost |
+| Certificates | Testnet | Every anchored proof verifies offline and with ReceiptAnchor's own `verify_receipt` |
+| Lag alerting | Working | Alert past 11394 ledgers (~15.8 h), which is twice the worst gap the scheduler delivers, capped at 50% of RPC retention. Field by field in [Ops health](#ops-health) |
+| Backfill from a history source | Working | If the cursor falls outside RPC retention, `sync` backfills from an archival RPC (`HISTORY_RPC_URL`) or an HTTP history source; without one it stops with an error rather than skip events |
+| M0 pacts | Not yet | M0 pacts aren't opened on-chain, so Studio must learn of them from the facilitator, the third source `S-02` names and studio#50 would add. Until that source exists their refunds stay in `deferred_events`, counted and retried each pass, so nothing is lost when it arrives |
+| Home page, pact timeline, certificate viewer | Testnet | Live; Playwright end-to-end tests. Checked at phone, tablet and desktop sizes |
+| Deadline clock and release board | Built, not deployed | Each pact page shows both deadlines in plain time and who can move the money now. Once the contract allows it, the page also gives anyone a way to return the escrow to the buyer. [`/release`](apps/web/app/release/page.tsx) lists every escrow pact that is due. Studio simulates `release` on-chain before offering or sending anything, and the sponsoring facilitator pays; without `FACILITATOR_API_KEY` the page gives the CLI command instead. Checked against testnet with a stand-in sponsor; the real sponsored send has not been run ([ADR-021](docs/adr/ADR-021-release-clock.md)) |
+| Merchant dashboard, principal view | Seeded data | No sign-in yet |
+| Ops health probes | Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
+| Pollar Studio storefront template | Template | `templates/pollar-studio`, built with the public Pollar SDK only |
+| Hosted deployment | Testnet | [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app) on Vercel. The [`studio-cron`](.github/workflows/studio-cron.yml) workflow drives syncs and hourly anchoring; the syncs that arrive are measured at 8.3 a day, not every 5 minutes ([Deploy](#deploy)) |
 
-## 🚀 Quick Start
+## Quick start
 
 ### 1. Installation
 
@@ -126,8 +126,8 @@ pnpm db:seed                  # loads fixture pacts, receipts and accounts
 | `ANCHORER_SECRET_REF` | KMS reference to the anchorer key for pubnet (not supported yet) |
 | `ANCHOR_MAX_BATCH_SIZE` | Maximum receipts to anchor per batch (default: 100, hard cap: 1000) |
 | `ANCHOR_MIN_INTERVAL_SECONDS` | Minimum elapsed seconds between anchored batches (default: 0) |
-| `VERIFIER_URL` | the verifier whose verdict counters feed the `verifier_error_rate` probe (`/api/ops/health`) |
-| `SPONSOR_ACCOUNT` | address the low-balance probe watches, when the signing key is not in the environment (pubnet) |
+| `VERIFIER_URL` | The verifier whose verdict counters feed the `verifier_error_rate` probe (`/api/ops/health`) |
+| `SPONSOR_ACCOUNT` | Address the low-balance probe watches, when the signing key is not in the environment (pubnet) |
 | `CRON_SECRET` | Protects `/api/sync` and `/api/anchor` |
 | `OPS_ALERT_WEBHOOK` | External webhook endpoint for delivering CRITICAL ops alerts (Slack/Discord/JSON) |
 | `PROBE_MIN_SPONSOR_BALANCE_XLM` | Minimum XLM balance threshold for sponsor account (default: 10) |
@@ -180,11 +180,15 @@ pnpm --filter web e2e         # 3 Playwright end-to-end tests
 
 ### Deploy
 
-Testnet is live at [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app), hosted on Vercel (project `pactwright-studio`, root directory `apps/web`). [`apps/web/vercel.json`](apps/web/vercel.json) runs the migrations before every build. Vercel's Hobby plan only runs crons daily, so the [`studio-cron`](.github/workflows/studio-cron.yml) GitHub Actions workflow asks for `/api/sync` every 5 minutes and `/api/anchor` every hour. What arrives is not what it asks for, and the workflow is not the reason: measured 2026-11-05 over the 56 `schedule` runs of the previous 6.74 days, **8.3 runs a day** against the 312/day those two cron entries imply (2.66% of them), with gaps of median 3.02 h, p90 5.67 h and a worst 7.91 h. 51 of the 56 were created off a scheduled minute yet started within a second of being created, so the ticks reach Actions late rather than queueing behind a busy runner; none was cancelled, none failed, and each took 18 s at the median, 79 s at worst. Sync and anchor now hold separate concurrency locks, so a slow anchor cannot sit on the lock a sync tick needs -- the other scheduled workflow in this repo, `synthetic-keepalive.yml` asking for `*/10 * * * *`, arrives at 4.1 runs/day with a different lock and `cancel-in-progress: true`, which is what says the shortfall is the account's schedule delivery and not either file's configuration, and the indexer-lag alert in [`apps/web/lib/ops/monitoring.ts`](apps/web/lib/ops/monitoring.ts) is derived from the gap that actually runs rather than the 5 minutes the file asks for. It needs the repository secrets `STUDIO_URL` and `CRON_SECRET` (the same value as on Vercel), and fails loudly without them.
+Testnet is live at [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app), hosted on Vercel (project `pactwright-studio`, root directory `apps/web`). [`apps/web/vercel.json`](apps/web/vercel.json) runs the migrations before every build. Vercel's Hobby plan only runs crons daily, so the [`studio-cron`](.github/workflows/studio-cron.yml) GitHub Actions workflow asks for `/api/sync` every 5 minutes and `/api/anchor` every hour. It needs the repository secrets `STUDIO_URL` and `CRON_SECRET` (the same value as on Vercel), and fails loudly without them.
+
+The schedule arrives far less often than the workflow asks. Measured on 2026-11-05 over the 56 `schedule` runs of the previous 6.74 days: 8.3 runs a day against the 312 a day those two cron entries imply (2.66%), with gaps of median 3.02 h, p90 5.67 h and worst 7.91 h. 51 of the 56 were created off a scheduled minute yet started within a second of being created, so the ticks reach Actions late; they are not queueing behind a busy runner. None was cancelled, none failed, and each took 18 s at the median and 79 s at worst.
+
+The workflow's configuration is not the cause. The other scheduled workflow in this repo, `synthetic-keepalive.yml`, asks for `*/10 * * * *`, uses a different lock with `cancel-in-progress: true`, and arrives at 4.1 runs a day, so the shortfall is in the account's schedule delivery. Sync and anchor hold separate concurrency locks, so a slow anchor cannot sit on the lock a sync tick needs. The indexer-lag alert in [`apps/web/lib/ops/monitoring.ts`](apps/web/lib/ops/monitoring.ts) is derived from the gap that is delivered, not from the 5 minutes the file asks for.
 
 1. `vercel link` from the repository root, choosing `apps/web` as the root directory, then `vercel deploy --prod`.
 2. Set the Production environment variables (`vercel env add <NAME> production`): `DATABASE_URL`, `ANCHORER_SECRET` (the `ReceiptAnchor` admin key, testnet only), `RECEIPT_ANCHOR_ID`, `PACT_CONTRACT_ID`, `INDEX_START_LEDGER`, `REFUND_VAULT_IDS`, `STELLAR_NETWORK`, `NEXT_PUBLIC_STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL`, `VERIFIER_URL`, `FACILITATOR_URL`, and `CRON_SECRET` (also set as a repository secret for the `studio-cron` workflow).
-3. Check `/api/ops/health`: it reports every XC-03 signal — sponsor balance, indexer lag (must stay
+3. Check `/api/ops/health`: it reports every XC-03 signal, namely sponsor balance, indexer lag (must stay
    under 11394 ledgers, about 15.8 h: twice the worst measured sync gap, capped at 50% of RPC retention),
    pending certificates and the verifier error rate. A signal it cannot measure is listed as an alert,
    never as a pass, so an unreadable verifier or a missing `VERIFIER_URL` shows up as a 503, not an all-clear.
@@ -210,9 +214,9 @@ Each probe in `probes` carries:
 
 | Probe field | Meaning |
 |---|---|
-| `name` | Which signal this is — the five names in the table below. |
+| `name` | Which signal this is: one of the five names in the table below. |
 | `ok` | Whether the reading cleared its threshold. |
-| `value` | The reading, in the unit below. **Absent when the signal could not be read** — a probe reports no number it did not measure. |
+| `value` | The reading, in the unit below. Absent when the signal could not be read: a probe reports no number it did not measure. |
 | `threshold` | The number `value` was compared against, after any override. |
 | `configSource` | Where that threshold came from: `default:…`, `env:<VAR>`, `derived:…`, `explicit:argument`, `on-chain:…`, or `unmeasured`. |
 | `alert` | The message the probe contributes to `alerts` when it fails; absent when it passes. |
@@ -224,36 +228,34 @@ The five signals, each with the unit its `value` is in, the threshold it uses wh
 | Probe | `value` is | Default threshold | Fails when | Override |
 |---|---|---|---|---|
 | `sponsor_balance` | XLM the account that pays ledger fees holds | 10 | below it | `PROBE_MIN_SPONSOR_BALANCE_XLM` |
-| `indexer_lag` | ledgers between the RPC's latest ledger and the slowest source's cursor | the smaller of 11394 (~15.8 h at the measured 5 s/ledger: twice the worst sync gap `studio-cron` actually delivers) and 50% of RPC retention — so 8640 (~12 h) on the ~24 h window the backfill default assumes | at or above it | `PROBE_MAX_INDEXER_LAG_LEDGERS` (ledgers); `PROBE_MAX_INDEXER_LAG_SECONDS` adds a separate wall-clock ceiling and is checked only when set |
+| `indexer_lag` | ledgers between the RPC's latest ledger and the slowest source's cursor | the smaller of 11394 (~15.8 h at the measured 5 s/ledger: twice the worst sync gap `studio-cron` actually delivers) and 50% of RPC retention, so 8640 (~12 h) on the ~24 h window the backfill default assumes | at or above it | `PROBE_MAX_INDEXER_LAG_LEDGERS` (ledgers); `PROBE_MAX_INDEXER_LAG_SECONDS` adds a separate wall-clock ceiling and is checked only when set |
 | `pending_certificates` | receipts with no `batch_id` yet | the larger of 500 and 2 × `ANCHOR_MAX_BATCH_SIZE` (default batch 100, so 500) | above it | `PROBE_MAX_PENDING_CERTIFICATES` |
-| `verifier_error_rate` | fraction of the verifier's verdict requests that errored since it started (0–1) | 0.05 | above it; a verifier that has served zero requests passes at 0 rather than dividing by zero | `PROBE_MAX_VERIFIER_ERROR_RATE` |
-| `anchor_verification` | 1 when the last sampled post-anchor check passed, 0 when one failed | 1 (the on-chain `ReceiptAnchor.verify_receipt` verdict) | a failure is on record | none — the threshold is the chain's answer, not a tunable |
+| `verifier_error_rate` | fraction of the verifier's verdict requests that errored since it started (0 to 1) | 0.05 | above it; a verifier that has served zero requests passes at 0 rather than dividing by zero | `PROBE_MAX_VERIFIER_ERROR_RATE` |
+| `anchor_verification` | 1 when the last sampled post-anchor check passed, 0 when one failed | 1 (the on-chain `ReceiptAnchor.verify_receipt` verdict) | a failure is on record | none; the threshold is the chain's answer |
 
 `metrics` reports the raw readings those thresholds were applied to: `sponsorBalanceXlm`, `indexerLagLedgers`, `rpcRetentionLedgers`, `indexerLagSeconds`, `pendingCertificatesCount`, `verifierTotalRequests`, `verifierErrorRequests`. A signal whose source could not be read contributes no key at all, so `metrics` can be shorter than the probe list.
 
-**The 503 rule: a probe that cannot be measured is an alert, never a pass.** Every signal comes from its own source — the RPC's `getHealth` for lag and retention, `count(*) FROM receipts WHERE batch_id IS NULL` for the backlog, the sponsor account's own ledger entry for its balance, `GET <VERIFIER_URL>/health` for the verifier's counters, and the anchorer's post-anchor `ReceiptAnchor.verify_receipt` call for the sampled check. When one of those is unreachable, `evaluateSystemHealth` does not drop the signal and answer 200 with what it did get; it adds a probe with `ok: false`, `configSource: "unmeasured"`, no `value`, and an alert that names the reason it failed (`CRITICAL: verifier_error_rate could not be measured (VERIFIER_URL is not set); its threshold was not checked.`), which makes the whole report unhealthy and the response 503. A deployment that cannot be configured at all — where nothing at all could be measured — answers 503 with `probes: []` and one CRITICAL alert rather than an empty all-clear. `anchor_verification` is the exception worth knowing: it is only listed when a post-anchor failure has actually been recorded, so a healthy deployment reports four probes, not five.
+The 503 rule: a probe that cannot be measured is an alert, never a pass. Every signal comes from its own source: the RPC's `getHealth` for lag and retention, `count(*) FROM receipts WHERE batch_id IS NULL` for the backlog, the sponsor account's own ledger entry for its balance, `GET <VERIFIER_URL>/health` for the verifier's counters, and the anchorer's post-anchor `ReceiptAnchor.verify_receipt` call for the sampled check. When one of those is unreachable, `evaluateSystemHealth` does not drop the signal and answer 200 with what it did get; it adds a probe with `ok: false`, `configSource: "unmeasured"`, no `value`, and an alert that names the reason it failed (`CRITICAL: verifier_error_rate could not be measured (VERIFIER_URL is not set); its threshold was not checked.`), which makes the whole report unhealthy and the response 503. A deployment where nothing at all could be measured answers 503 with `probes: []` and one CRITICAL alert rather than an empty all-clear. `anchor_verification` is the exception: it is only listed when a post-anchor failure has actually been recorded, so a healthy deployment reports four probes, not five.
 
-## 🤝 Community
+## Community
 
-Join the discussion and get support:
-
-- **Discord**: [discord.gg/4WFU6fwPe](https://discord.gg/4WFU6fwPe)
-- **Telegram**: [t.me/Pactwright](https://t.me/Pactwright)
+- Discord: [discord.gg/4WFU6fwPe](https://discord.gg/4WFU6fwPe)
+- Telegram: [t.me/Pactwright](https://t.me/Pactwright)
 - Documentation hub: [pactwright.github.io/docs](https://pactwright.github.io/docs/)
 - The other repositories: [Contracts](https://github.com/Pactwright/Pactwright-contracts) · [Kit](https://github.com/Pactwright/Pactwright-Kit)
-- Security reports: see [`SECURITY.md`](SECURITY.md) — privately, never a public issue.
+- Security reports go through [`SECURITY.md`](SECURITY.md), privately and never in a public issue.
 
-## 🛠️ Contributing
+## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Every pull request updates [ROADMAP.md](ROADMAP.md): task status, progress counts and one Update log line — a pull request that does not touch it fails `roadmap-check`. `main` is protected, so pull requests need a review and green checks. The anchorer and the migrations are core-team paths (see `CODEOWNERS`).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Every pull request updates [ROADMAP.md](ROADMAP.md): task status, progress counts and one Update log line. A pull request that does not touch it fails `roadmap-check`. `main` is protected, so pull requests need a review and green checks. The anchorer and the migrations are core-team paths (see `CODEOWNERS`).
 
-### 🧑‍💻 Contributors
+### Contributors
 
 <img src="https://contrib.rocks/image?repo=Pactwright/Pactwright-studio" alt="Contributors to Pactwright-studio">
 
 ## License
 
-Pactwright-studio is released under the **[MIT License](LICENSE)**.
+Pactwright-studio is released under the [MIT License](LICENSE).
 
 ```text
 Copyright (c) 2026 Pactwright contributors
