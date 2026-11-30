@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <footer className="site-foot">
           <span className="live-dot" aria-hidden="true" />
-          Showing Stellar {network === "pubnet" ? "mainnet" : "testnet"}. Pacts and their timelines are read from the chain.
+          Showing Stellar {network === "pubnet" ? "mainnet" : "testnet"}. Pacts and their timelines are read from the chain. <a href="/status">Status</a>
         </footer>
       </body>
     </html>
