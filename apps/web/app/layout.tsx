@@ -16,6 +16,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"],
 export const metadata = {
   title: "Pactwright Studio",
   description: "The public record of purchases made by AI agents on Stellar.",
+  alternates: { types: { "application/atom+xml": [{ url: "/feed.xml", title: "Pact state changes" }] } },
   icons: {
     // `/favicon.svg` is left out on purpose: it wraps the same 512 px raster the PNG set already
     // ships (312 KB, byte-identical to `seal.svg`), and a browser that prefers it pays that on

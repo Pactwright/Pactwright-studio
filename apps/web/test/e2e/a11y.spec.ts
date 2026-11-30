@@ -50,6 +50,23 @@ const AUDITS: Audit[] = [
     },
   },
   {
+    label: "stats",
+    path: "/stats",
+    expect: async (page) => {
+      await expect(page.locator("h1")).toContainText("Network stats");
+      await expect(page.getByTestId("stats-outcomes")).toBeVisible();
+    },
+  },
+  {
+    label: "seller",
+    // The first seeded seller: a record with pacts, the unrated note and the badge.
+    path: "/seller/GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    expect: async (page) => {
+      await expect(page.getByTestId("seller-totals")).toBeVisible();
+      await expect(page.getByTestId("seller-badge")).toBeVisible();
+    },
+  },
+  {
     label: "release",
     path: "/release",
     expect: async (page) => {

@@ -93,6 +93,9 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | M0 pacts | Not yet | M0 pacts aren't opened on-chain, so Studio must learn of them from the facilitator, the third source `S-02` names and studio#50 would add. Until that source exists their refunds stay in `deferred_events`, counted and retried each pass, so nothing is lost when it arrives |
 | Home page, pact timeline, certificate viewer | Testnet | Live; Playwright end-to-end tests. Checked at phone, tablet and desktop sizes |
 | Deadline clock and release board | Built, not deployed | Each pact page shows both deadlines in plain time and who can move the money now. Once the contract allows it, the page also gives anyone a way to return the escrow to the buyer. [`/release`](apps/web/app/release/page.tsx) lists every escrow pact that is due. Studio simulates `release` on-chain before offering or sending anything, and the sponsoring facilitator pays; without `FACILITATOR_API_KEY` the page gives the CLI command instead. Checked against testnet with a stand-in sponsor; the real sponsored send has not been run ([ADR-021](docs/adr/ADR-021-release-clock.md)) |
+| Network stats | Working | [`/stats`](apps/web/app/stats/page.tsx): pacts by mode and state, money paid to sellers against money returned to buyers, and the median ledgers from opening to a verdict and to closing. Counted from the index on each request |
+| Seller record and badge | Working | [`/seller/<address>`](apps/web/app/seller/%5Baddress%5D/page.tsx): a seller's closed pacts, full refunds, verdicts and time to close. Percentages appear only from 10 closed pacts; below that the page shows counts. `/badge/<address>` is the same record as an embeddable SVG |
+| Feeds | Working | Atom feeds of state changes: `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`. Entry times are when Studio recorded the change, since events carry a ledger and no clock |
 | Merchant dashboard, principal view | Seeded data | No sign-in yet |
 | Ops health probes | Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
 | Pollar Studio storefront template | Template | `templates/pollar-studio`, built with the public Pollar SDK only |
@@ -129,6 +132,7 @@ pnpm db:seed                  # loads fixture pacts, receipts and accounts
 | `VERIFIER_URL` | The verifier whose verdict counters feed the `verifier_error_rate` probe (`/api/ops/health`) |
 | `SPONSOR_ACCOUNT` | Address the low-balance probe watches, when the signing key is not in the environment (pubnet) |
 | `CRON_SECRET` | Protects `/api/sync` and `/api/anchor` |
+| `STUDIO_PUBLIC_URL` | Optional. The public origin used for absolute links in feeds and the badge embed snippet; defaults to the request's own origin |
 | `OPS_ALERT_WEBHOOK` | External webhook endpoint for delivering CRITICAL ops alerts (Slack/Discord/JSON) |
 | `PROBE_MIN_SPONSOR_BALANCE_XLM` | Minimum XLM balance threshold for sponsor account (default: 10) |
 | `PROBE_MAX_INDEXER_LAG_SECONDS` | Optional wall-clock lag threshold in seconds; when set it is checked in addition to the ledger threshold. Unset by default |
@@ -149,6 +153,10 @@ The routes the app serves, described for programs in [`docs/openapi.yaml`](docs/
 | `/` | Page | Pact lookup and the latest pacts |
 | `/pact/[id]` | Page | Public pact timeline (`/pact?id=…` redirects here, so lookup works without JavaScript) |
 | `/verify` | Page | Certificate viewer: offline proof plus on-chain status |
+| `/stats` | Page | Outcomes, money flow and verdict timing across the index |
+| `/seller/[address]` | Page | One seller's public record, with its badge |
+| `/badge/[address]` | Image | The seller badge as SVG; failures are images too, and are never cached |
+| `/feed.xml`, `/seller/[address]/feed.xml`, `/pact/[id]/feed.xml` | Feed | Atom feeds of state changes |
 | `/merchant` | Page | Seller dashboard |
 | `/principal` | Page | Agent owner view |
 | `GET /api/pacts/:id` | API | A pact and its events |

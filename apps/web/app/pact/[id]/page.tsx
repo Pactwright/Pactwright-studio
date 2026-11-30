@@ -72,7 +72,7 @@ export default async function PactPage({
           <div>
             <dt className="field-label">Seller</dt>
             <dd className="value">
-              <AccountLink address={pact.seller} />
+              <AccountLink address={pact.seller} /> · <a href={`/seller/${pact.seller}`}>record</a>
             </dd>
           </div>
           <div>
@@ -130,6 +130,9 @@ export default async function PactPage({
           What happened
         </h2>
         <Timeline pactId={pact.pact_id} events={events} />
+        <p className="prose">
+          <a href={`/pact/${pact.pact_id}/feed.xml`}>Follow this pact (Atom feed)</a>
+        </p>
       </section>
     </main>
   );
