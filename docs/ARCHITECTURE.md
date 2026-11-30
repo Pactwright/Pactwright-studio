@@ -368,6 +368,7 @@ USDC trustline at startup. Keys come from KMS (B13).
 
 ### 6.6 Indexer and anchorer (studio)
 - **Indexer:** Stellar RPC `getEvents` for `pact`, facilitator settlements to protected routes, and seller `RefundVault` refunds; ledger cursor; **backfill** from a history source when the cursor falls outside RPC retention; alert at 50% of retention.
+- **Release clock (ADR-021):** the pact page shows both deadlines and who can move the money; `/release` lists escrow pacts that are due. Studio mirrors the §4 release rule to decide what to ask, **simulates `release` on-chain before offering or sending it**, and forwards a clean simulation to the facilitator's `/pact/submit`. Studio holds no key for this and never signs.
 - **Anchorer:** **reconciles from the chain first**, then builds a sorted-pair Merkle tree of new leaves (≤ `get_max_batch_size()`, respecting `min_anchor_interval`), calls `ReceiptAnchor.anchor_batch`, stores per-leaf proofs. Certificates are `pending` until anchored.
 
 ### 6.7 MCP server
@@ -517,7 +518,7 @@ M0 uses `"scheme": "exact"` with `mode: "exact-refund"`; clients that ignore `ex
 `pact` scheme on `/verify` + `/settle` · `POST /pact/submit` · Bazaar resource field `pactwright` (mode, verifier, silence, refund window, float).
 
 ### 8.5 Studio read API
-`GET /api/pacts/:id` · `GET /api/certificates/:id` (status `pending`/`anchored`) · P1: `/api/sellers/:addr/stats`, `/api/budgets`.
+`GET /api/pacts/:id` · `GET /api/certificates/:id` (status `pending`/`anchored`) · `POST /api/pacts/:id/release` (sponsored, simulated first; ADR-021) · P1: `/api/sellers/:addr/stats`, `/api/budgets`.
 
 ### 8.6 Adapters
 ```ts

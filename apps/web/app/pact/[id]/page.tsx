@@ -5,6 +5,8 @@ import { Timeline } from "@/components/Timeline";
 import { StateBadge } from "@/components/StateBadge";
 import { AccountLink } from "@/components/TxLink";
 import { Seal } from "@/components/Seal";
+import { ReleaseClock } from "@/components/ReleaseClock";
+import { readReleaseView } from "@/lib/release-view";
 import { formatUsdc, modeName, silenceName } from "@/lib/format";
 
 export default async function PactPage({
@@ -27,6 +29,8 @@ export default async function PactPage({
   }
 
   const { pact, events } = data;
+  // Never fails the page: each chain failure is a state the clock explains (ADR-021).
+  const releaseView = await readReleaseView(pact);
 
   return (
     <main className="shell">
@@ -118,6 +122,8 @@ export default async function PactPage({
           </section>
         )}
       </article>
+
+      <ReleaseClock pact={pact} view={releaseView} />
 
       <section aria-labelledby="timeline-title">
         <h2 id="timeline-title" className="chain-title">

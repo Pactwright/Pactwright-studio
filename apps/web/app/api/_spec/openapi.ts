@@ -229,6 +229,34 @@ const schemas: Record<string, Schema> = {
     required: ["error"],
     properties: { error: { type: "string" } },
   },
+  ReleaseSubmitted: {
+    type: "object",
+    description: "A release was handed to the sponsor and submitted. The pact's row changes at Studio's next sync.",
+    required: ["status", "pactId", "transaction", "feeStroops"],
+    properties: {
+      status: { type: "string", enum: ["submitted"] },
+      pactId: { type: "string", pattern: PACT_ID },
+      transaction: { type: "string", description: "The transaction hash the sponsor returned." },
+      feeStroops: { type: ["integer", "null"], description: "The fee the sponsor reported paying, in stroops of XLM, when it reports one." },
+    },
+  },
+  ReleaseRefusal: {
+    type: "object",
+    description: "Why nothing was sent. `error` is a sentence for a person; `reason` is the same thing for a program.",
+    required: ["error", "reason"],
+    properties: {
+      error: { type: "string" },
+      reason: {
+        type: "string",
+        enum: ["bad-id", "throttled", "unknown-pact", "closed-on-chain", "not-releasable", "rejected", "chain-unreachable", "no-sponsor", "sponsor-refused", "sponsor-unreachable"],
+      },
+      opensAtLedger: { type: ["integer", "null"], description: "With `not-releasable`: the first ledger at which release succeeds if nothing else happens, when Studio's index knows it." },
+      currentLedger: { type: ["integer", "null"], description: "With `not-releasable`: the chain's ledger when asked, when it could be read." },
+      code: { type: "integer", description: "With `rejected`: the contract's error number." },
+      command: { type: "string", description: "With `no-sponsor`: the Stellar CLI command that sends the same call." },
+      retryAfterSeconds: { type: "integer", description: "With `throttled`, or a sponsor refusal that named a wait. Also sent as `Retry-After`." },
+    },
+  },
   Pact: pact,
   PactEvent: pactEvent,
   PactDetails: {
@@ -373,6 +401,25 @@ const paths: Record<string, Record<string, Operation>> = {
       parameters: [pactIdParameter],
     },
   },
+  "/api/pacts/{id}/release": {
+    post: {
+      operationId: "releasePact",
+      tags: ["Pacts"],
+      summary: "Return a pact's escrow to its buyer, when the contract allows it",
+      description:
+        "The contract's `release` needs no signature: anyone may call it once a pact is denied, or its deadlines have passed (ADR-021). This route spares the caller a wallet and a fee. It simulates the call against the chain and forwards it to the sponsoring facilitator only if the simulation succeeded, so the answer never rests on Studio's index alone, and the money can only go to the buyer. No request body. Attempts are limited per client and per pact; the limits are per server instance, and the hard limit is on-chain — a pact releases once.",
+      parameters: [pactIdParameter],
+      responses: {
+        "200": { description: "Submitted. The transaction hash is the sponsor's.", content: json({ $ref: "#/components/schemas/ReleaseSubmitted" }) },
+        "400": { description: "The id is not 64 hexadecimal characters. Nothing was asked of the chain.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+        "404": { description: "The contract has no pact with this id.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+        "409": { description: "The contract would refuse: the pact is already closed on-chain, is not releasable yet (with the ledger it opens at, when known), or failed simulation with another contract error.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+        "429": { description: "Too many attempts from this client, or a release for this pact was just tried. `Retry-After` says when.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+        "502": { description: "The sponsor declined to pay, or did not answer. On no answer the pact stays locked for two minutes, because the release may have been sent.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+        "503": { description: "Studio could not reach the chain to check, or has no sponsor configured — in which case `command` is the call to send yourself.", content: json({ $ref: "#/components/schemas/ReleaseRefusal" }) },
+      },
+    },
+  },
   "/api/certificates/{id}": {
     get: {
       operationId: "getCertificate",
@@ -478,7 +525,7 @@ export const openApiSpec = {
     title: "Pactwright Studio HTTP API",
     version: "1.0.0",
     description:
-      "The public record of purchases made by AI agents on Stellar, as Studio indexes it. Reads answer from the database the indexer writes, never from the chain directly — except `POST /api/certificates/verify`, which asks the ReceiptAnchor contract. Routes marked internal are Studio's own operations endpoints behind `CRON_SECRET` and are not part of this contract.",
+      "The public record of purchases made by AI agents on Stellar, as Studio indexes it. Reads answer from the database the indexer writes, never from the chain directly — except `POST /api/certificates/verify`, which asks the ReceiptAnchor contract, and `POST /api/pacts/{id}/release`, which asks the pact contract and is the one public route that causes a transaction (sent and paid for by the sponsoring facilitator, never signed by Studio). Routes marked internal are Studio's own operations endpoints behind `CRON_SECRET` and are not part of this contract.",
     license: { name: "MIT", url: "https://github.com/Pactwright/Pactwright-studio/blob/main/LICENSE" },
   },
   servers: [
