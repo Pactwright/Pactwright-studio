@@ -5,7 +5,7 @@
  * state with its own sentence rather than a thrown error, because the rest of the pact page is still worth
  * showing when the chain is unreachable.
  */
-import { readDeadline, releaseCommand, releaseWindow, type DeadlineReading, type ReleaseWindow } from "@/lib/release";
+import { cliNetwork, readDeadline, releaseCommand, releaseWindow, type DeadlineReading, type ReleaseWindow } from "@/lib/release";
 import {
   checkRelease,
   currentLedger,
@@ -44,7 +44,6 @@ export async function readReleaseView(
 ): Promise<ReleaseView> {
   const env = deps.env ?? process.env;
   const chain = tryChainConfig(env);
-  const network = env.STELLAR_NETWORK?.trim() === "pubnet" ? "pubnet" : "testnet";
   const sponsored = sponsorConfig(env) !== null;
 
   let ledger: ReleaseView["ledger"];
@@ -87,6 +86,6 @@ export async function readReleaseView(
     window,
     check,
     sponsored,
-    command: chain.ok ? releaseCommand(chain.config.pactContractId, pact.pact_id, network) : null,
+    command: chain.ok ? releaseCommand(chain.config.pactContractId, pact.pact_id, cliNetwork(env, chain.config)) : null,
   };
 }

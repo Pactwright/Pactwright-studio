@@ -91,7 +91,7 @@
 
 ## 14. Security [§9]
 - Domain-separated signatures bound to `pact_id` + `condition_hash`; verifier key snapshotted per pact.
-- Pinned WASM hashes checked in CI. Startup fails if network config is incomplete.
+- Pinned WASM hashes checked in CI. Startup fails if network config is incomplete. Studio also accepts `STELLAR_NETWORK=local`, only with its own passphrase and an RPC on the same machine (ADR-022).
 - Residual risks (documented): M0 refunds are seller-cooperative; `release` cannot pay a frozen buyer account.
 
 ## 15. Licensing

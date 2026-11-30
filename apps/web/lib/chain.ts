@@ -29,10 +29,7 @@ export function chainConfig(env: NodeJS.ProcessEnv = process.env): ChainConfig {
   const missing = ["STELLAR_RPC_URL", "STELLAR_NETWORK", "PACT_CONTRACT_ID", "RECEIPT_ANCHOR_ID"].filter((k) => !env[k]?.trim());
   if (missing.length) throw new Error(`chain configuration incomplete: ${missing.join(", ")} not set`);
   const network = env.STELLAR_NETWORK!.trim();
-  if (network !== "testnet" && network !== "pubnet") throw new Error(`STELLAR_NETWORK must be testnet or pubnet`);
-  const expected = network === "pubnet" ? Networks.PUBLIC : Networks.TESTNET;
-  const passphrase = env.STELLAR_NETWORK_PASSPHRASE?.trim() || expected;
-  if (passphrase !== expected) throw new Error("STELLAR_NETWORK_PASSPHRASE does not match STELLAR_NETWORK");
+  const passphrase = networkPassphrase(network, env.STELLAR_NETWORK_PASSPHRASE?.trim(), env.STELLAR_RPC_URL!.trim());
   const start = env.INDEX_START_LEDGER?.trim();
   return {
     rpcUrl: env.STELLAR_RPC_URL!.trim(),
@@ -42,6 +39,37 @@ export function chainConfig(env: NodeJS.ProcessEnv = process.env): ChainConfig {
     refundVaultIds: (env.REFUND_VAULT_IDS ?? "").split(",").map((v) => v.trim()).filter(Boolean),
     ...(start ? { startLedger: Number(start) } : {}),
   };
+}
+
+/** Hosts a `local` network may be reached at: this machine, or a service on the same Docker network. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "host.docker.internal", "stellar"]);
+
+/**
+ * The passphrase for a network name, refusing any combination that could sign for the wrong chain.
+ *
+ * `local` is a developer's own network (ADR-022). It has no well-known passphrase to default to, so the
+ * passphrase must be given, it may not be testnet's or pubnet's, and the RPC must be on this machine: a
+ * deployment cannot be talked into "local" by one stray variable.
+ */
+export function networkPassphrase(network: string, given: string | undefined, rpcUrl: string): string {
+  if (network === "testnet" || network === "pubnet") {
+    const expected = network === "pubnet" ? Networks.PUBLIC : Networks.TESTNET;
+    if (given && given !== expected) throw new Error("STELLAR_NETWORK_PASSPHRASE does not match STELLAR_NETWORK");
+    return expected;
+  }
+  if (network !== "local") throw new Error("STELLAR_NETWORK must be testnet, pubnet or local");
+  if (!given) throw new Error("STELLAR_NETWORK=local needs STELLAR_NETWORK_PASSPHRASE: a local network has no default");
+  if (given === Networks.PUBLIC || given === Networks.TESTNET) {
+    throw new Error("STELLAR_NETWORK=local cannot use the testnet or pubnet passphrase");
+  }
+  let host: string;
+  try {
+    host = new URL(rpcUrl).hostname;
+  } catch {
+    throw new Error("STELLAR_RPC_URL is not a URL");
+  }
+  if (!LOCAL_HOSTS.has(host)) throw new Error(`STELLAR_NETWORK=local needs an RPC on this machine, not ${host}`);
+  return given;
 }
 
 export function server(config: Pick<ChainConfig, "rpcUrl">): rpc.Server {

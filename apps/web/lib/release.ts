@@ -121,7 +121,20 @@ function plural(n: number, unit: string): string {
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 }
 
+/** How the stellar CLI is told which network to use: by name for the public ones, by address for a local one. */
+export type CliNetwork = "testnet" | "pubnet" | { rpcUrl: string; passphrase: string };
+
+/** The network a chain configuration points at, in the form `releaseCommand` takes. */
+export function cliNetwork(env: NodeJS.ProcessEnv, config: { rpcUrl: string; networkPassphrase: string }): CliNetwork {
+  const name = env.STELLAR_NETWORK?.trim();
+  if (name === "pubnet") return "pubnet";
+  if (name === "local") return { rpcUrl: config.rpcUrl, passphrase: config.networkPassphrase };
+  return "testnet";
+}
+
 /** The CLI command that does the same thing without Studio, for the page's self-serve path. */
-export function releaseCommand(pactContractId: string, pactId: string, network: "testnet" | "pubnet"): string {
-  return `stellar contract invoke --id ${pactContractId} --network ${network} --source <your-key> -- release --pact_id ${pactId}`;
+export function releaseCommand(pactContractId: string, pactId: string, network: CliNetwork): string {
+  const where =
+    typeof network === "string" ? `--network ${network}` : `--rpc-url ${network.rpcUrl} --network-passphrase "${network.passphrase}"`;
+  return `stellar contract invoke --id ${pactContractId} ${where} --source <your-key> -- release --pact_id ${pactId}`;
 }
