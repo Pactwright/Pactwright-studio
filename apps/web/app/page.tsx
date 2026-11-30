@@ -112,6 +112,10 @@ export default async function Home() {
           <TheSplit />
         </div>
         <Simulator />
+        <p className="prose">
+          The simulator is a model. To see the contract itself do it, <a href="/try">open a real pact on the test
+          network</a>.
+        </p>
       </section>
 
       <section aria-labelledby="recent-title" className="doc-section scroll-reveal" id="recent">

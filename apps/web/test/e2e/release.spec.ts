@@ -101,3 +101,20 @@ test.describe("Verdict section on the pact page", () => {
     await expect(page.getByTestId("verdict-panel")).toHaveCount(0);
   });
 });
+
+test.describe("Playground (ADR-023)", () => {
+  test("without a demo account it says so, offers no button, and points at what does work", async ({ page }) => {
+    test.skip(!!process.env.DEMO_BUYER_SECRET, "this Studio has a demo account");
+    await page.goto("/try");
+
+    await expect(page.locator("h1")).toContainText("Try a pact");
+    await expect(page.getByTestId("try-off")).toContainText("isn't set up on this Studio");
+    await expect(page.getByRole("button", { name: /demo pact/ })).toHaveCount(0);
+    await expect(page.getByTestId("try-off").getByRole("link", { name: "simulator" })).toHaveAttribute("href", "/#simulator");
+  });
+
+  test("the home page links to it from the simulator", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#simulator").getByRole("link", { name: /open a real pact/ })).toHaveAttribute("href", "/try");
+  });
+});

@@ -50,6 +50,15 @@ const AUDITS: Audit[] = [
     },
   },
   {
+    label: "try",
+    path: "/try",
+    expect: async (page) => {
+      // CI has no demo account, so this audits the page as most deployments serve it: not set up.
+      await expect(page.locator("h1")).toContainText("Try a pact");
+      await expect(page.locator("#what-title")).toBeVisible();
+    },
+  },
+  {
     label: "stats",
     path: "/stats",
     expect: async (page) => {
