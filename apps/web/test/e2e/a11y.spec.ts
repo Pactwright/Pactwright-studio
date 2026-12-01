@@ -50,6 +50,15 @@ const AUDITS: Audit[] = [
     },
   },
   {
+    label: "status",
+    path: "/status",
+    expect: async (page) => {
+      // CI records no health checks, so this audits the empty state a new deployment serves.
+      await expect(page.locator("h1")).toContainText("Status");
+      await expect(page.getByTestId("status-empty").or(page.getByTestId("status-signals"))).toBeVisible();
+    },
+  },
+  {
     label: "try",
     path: "/try",
     expect: async (page) => {

@@ -97,6 +97,8 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Seller record and badge | Working | [`/seller/<address>`](apps/web/app/seller/%5Baddress%5D/page.tsx): a seller's closed pacts, full refunds, verdicts and time to close. Percentages appear only from 10 closed pacts; below that the page shows counts. `/badge/<address>` is the same record as an embeddable SVG |
 | Verdict viewer | Working | On a pact page, once a verdict is recorded: the on-chain decision, then the verifier's signed envelope fetched by the hash the contract stored, with the rules that fired, the evidence hashes, and five checks (proof hash, signature, same pact, same condition, same decision). A button re-runs the hash and signature checks in the visitor's browser with Web Crypto. Needs `VERIFIER_URL`; without it the page shows the on-chain verdict and says why there is no envelope |
 | Playground | Built, off by default | [`/try`](apps/web/app/try/page.tsx): a visitor opens a real 0.10 USDC pact with Studio's demo account as the buyer, then watches its deadlines and release. Needs `DEMO_BUYER_SECRET` and `DEMO_SELLER_ADDRESS`; refuses on pubnet. Run on a local network and on testnet ([ADR-023](docs/adr/ADR-023-playground-demo-buyer.md)) |
+| Status page | Working | [`/status`](apps/web/app/status/page.tsx): each health check's last result and its last 14 days, from the probe history `/api/ops/health` records. A day with no checks is shown as a gap, and a record older than 16 hours is called out of date |
+| Buyer statements | Working | `/statement/<address>` exports a buyer's or principal's pacts as CSV, or JSON with `?format=json`: amounts, state, and a link to each receipt's certificate. A principal's statement covers its agents |
 | Feeds | Working | Atom feeds of state changes: `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`. Entry times are when Studio recorded the change, since events carry a ledger and no clock |
 | Merchant dashboard, principal view | Seeded data | No sign-in yet |
 | Ops health probes | Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
@@ -161,6 +163,8 @@ The routes the app serves, described for programs in [`docs/openapi.yaml`](docs/
 | `/pact/[id]` | Page | Public pact timeline (`/pact?id=…` redirects here, so lookup works without JavaScript) |
 | `/verify` | Page | Certificate viewer: offline proof plus on-chain status |
 | `/try` | Page | Playground: open a demo pact without a wallet |
+| `/status` | Page | Health checks: last result and the last 14 days |
+| `/statement/[address]` | File | A buyer's or principal's pacts as CSV, or JSON with `?format=json` |
 | `/stats` | Page | Outcomes, money flow and verdict timing across the index |
 | `/seller/[address]` | Page | One seller's public record, with its badge |
 | `/badge/[address]` | Image | The seller badge as SVG; failures are images too, and are never cached |

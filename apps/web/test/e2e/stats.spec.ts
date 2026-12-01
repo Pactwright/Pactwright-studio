@@ -93,3 +93,51 @@ test.describe("Badge and feeds", () => {
     await expect(page.locator('link[rel="alternate"][type="application/atom+xml"]')).toHaveAttribute("href", /\/feed\.xml$/);
   });
 });
+
+test.describe("Status and statements", () => {
+  const PRINCIPAL = "GAMFEEMEXZD5SO7W7ELG5J6JNHNPOC53B7JLYTSBHOU2YPKO7IRRRPFF";
+
+  test("the status page says no check has been recorded, and never claims all is well", async ({ page }) => {
+    await page.goto("/status");
+    await expect(page.locator("h1")).toContainText("Status");
+    // CI records no probe runs; a deployment that does shows the list instead.
+    const empty = page.getByTestId("status-empty");
+    if (await empty.count()) await expect(page.locator("body")).not.toContainText("Every check passed");
+    else await expect(page.getByTestId("status-signals")).toBeVisible();
+  });
+
+  test("the footer links to the status page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("footer").getByRole("link", { name: "Status" })).toHaveAttribute("href", "/status");
+  });
+
+  test("a principal's statement is a CSV of its agents' pacts, with links that resolve", async ({ request }) => {
+    const res = await request.get(`/statement/${PRINCIPAL}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/csv");
+    const lines = (await res.text()).trim().split("\r\n");
+    expect(lines[0]).toContain("pact_id,opened_at");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(Number(res.headers()["x-statement-rows"])).toBe(lines.length - 1);
+
+    const pactUrl = lines[1].split(",")[10];
+    expect((await request.get(new URL(pactUrl).pathname)).status()).toBe(200);
+  });
+
+  test("the JSON statement carries the same pacts, and an unknown account gets an empty one", async ({ request }) => {
+    const json = await (await request.get(`/statement/${PRINCIPAL}?format=json`)).json();
+    expect(json.agents.length).toBeGreaterThan(0);
+    expect(json.pacts.length).toBeGreaterThan(0);
+    expect(json.pacts[0].capUsdc).toMatch(/^\d+\.\d{7}$/);
+
+    const none = await request.get("/statement/GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF?format=json");
+    expect(none.status()).toBe(200);
+    expect((await none.json()).pacts).toEqual([]);
+    expect((await request.get("/statement/nope")).status()).toBe(400);
+  });
+
+  test("the principal page offers the statement", async ({ page }) => {
+    await page.goto("/principal");
+    await expect(page.getByRole("link", { name: "Download a statement (CSV)" })).toHaveAttribute("href", /\/statement\/G[A-Z2-7]{55}$/);
+  });
+});

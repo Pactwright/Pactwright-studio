@@ -34,6 +34,10 @@ export default async function PrincipalViewPage({
         <span className="field-label">Principal View</span>
         <h1 className="id-heading">{principal}</h1>
         <p className="prose">The account that funds these agents, with each agent&apos;s budget and the pacts open right now.</p>
+        <p className="actions">
+          <a href={`/statement/${principal}`}>Download a statement (CSV)</a> ·{" "}
+          <a href={`/statement/${principal}?format=json`}>as JSON</a>
+        </p>
 
         {allPrincipals.length > 1 && (
           <nav className="chooser" aria-label="Choose a principal">

@@ -1439,6 +1439,73 @@ code,
   word-break: break-all;
 }
 
+/* Status page: one block per check, with a strip of day cells. State is in the words as well as the ink. */
+.status-headline {
+  margin: 0 0 6px;
+  font-size: var(--step-1);
+}
+
+.status-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.status-row {
+  padding: 16px 18px;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--moss);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
+}
+
+.status-row[data-healthy="false"] {
+  border-left-color: var(--rust);
+}
+
+.status-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-meaning {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.status-days {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.status-days li {
+  flex: 1 1 0;
+  max-width: 28px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--moss);
+}
+
+.status-days li[data-state="none"] {
+  background: transparent;
+  border: 1px dashed var(--hairline-strong);
+}
+
+.status-days li[data-state="mixed"] {
+  background: var(--brass);
+}
+
+.status-days li[data-state="fail"] {
+  background: var(--rust);
+}
+
 /* Verdict panel: one line per check, pass or fail said in words as well as by the mark. */
 .check-list {
   list-style: none;
