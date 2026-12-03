@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- Keepers at `/api/keeper`, hourly in `studio-cron`: the `pact` contract's TTL is extended before it archives, and escrow that is due is released without anyone pressing the button (S-28, S-29, ADR-024).
 - Public status page at `/status` from the recorded probe history, and buyer statements at `/statement/<address>` as CSV or JSON (S-25, S-26).
 - Playground at `/try`: a visitor opens a real demo pact with Studio's demo account, on test networks only and off by default (S-24, ADR-023).
 - Local stack: `pnpm stack:up` starts Postgres, a private Stellar network with the contracts deployed, and the verifier; `STELLAR_NETWORK=local` is accepted with its own passphrase and a local RPC (XC-17, ADR-022). The release simulation now reaches a plain-http RPC.

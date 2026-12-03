@@ -19,7 +19,7 @@ name: studio-cron
 on:
   schedule:
     - cron: "*/5 * * * *" # sync
-    - cron: "7 * * * *" # anchor, after a sync so it anchors receipts the sync just read
+    - cron: "7 * * * *" # anchor, after a sync so it anchors receipts the sync just read; then the keeper
 
 permissions:
   contents: read
@@ -77,3 +77,26 @@ jobs:
       - name: Anchor
         run: |
           curl -fsS --retry 2 --retry-delay 20 --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/anchor"
+
+  # ADR-024: keep the pact contract alive and release escrow that is due. Hourly, after anchoring, with
+  # its own lock. No retry: a keeper pass that half-ran is safer reported than repeated.
+  keeper:
+    needs: anchor
+    if: always() && github.event.schedule == '7 * * * *'
+    concurrency:
+      group: studio-cron-keeper
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      STUDIO_URL: ${{ secrets.STUDIO_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Check configuration
+        run: |
+          test -n "$STUDIO_URL" || { echo "::error::STUDIO_URL secret is not set"; exit 1; }
+          test -n "$CRON_SECRET" || { echo "::error::CRON_SECRET secret is not set"; exit 1; }
+
+      - name: Keep the contract alive and release what is due
+        run: |
+          curl -fsS --max-time 150 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/keeper"

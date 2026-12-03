@@ -97,6 +97,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Seller record and badge | Working | [`/seller/<address>`](apps/web/app/seller/%5Baddress%5D/page.tsx): a seller's closed pacts, full refunds, verdicts and time to close. Percentages appear only from 10 closed pacts; below that the page shows counts. `/badge/<address>` is the same record as an embeddable SVG |
 | Verdict viewer | Working | On a pact page, once a verdict is recorded: the on-chain decision, then the verifier's signed envelope fetched by the hash the contract stored, with the rules that fired, the evidence hashes, and five checks (proof hash, signature, same pact, same condition, same decision). A button re-runs the hash and signature checks in the visitor's browser with Web Crypto. Needs `VERIFIER_URL`; without it the page shows the on-chain verdict and says why there is no envelope |
 | Playground | Built, off by default | [`/try`](apps/web/app/try/page.tsx): a visitor opens a real 0.10 USDC pact with Studio's demo account as the buyer, then watches its deadlines and release. Needs `DEMO_BUYER_SECRET` and `DEMO_SELLER_ADDRESS`; refuses on pubnet. Run on a local network and on testnet ([ADR-023](docs/adr/ADR-023-playground-demo-buyer.md)) |
+| Keepers | Working, not yet scheduled on the hosted deployment | `GET /api/keeper` (hourly in `studio-cron`, behind `CRON_SECRET`) extends the `pact` contract's instance and code TTL when less than two weeks is left, restoring them first if archived, and releases up to ten escrow pacts a pass that the chain confirms are due. Through the sponsor when there is one, otherwise with `KEEPER_SECRET` or the anchorer's key; refused on pubnet ([ADR-024](docs/adr/ADR-024-keepers.md)) |
 | Status page | Working | [`/status`](apps/web/app/status/page.tsx): each health check's last result and its last 14 days, from the probe history `/api/ops/health` records. A day with no checks is shown as a gap, and a record older than 16 hours is called out of date |
 | Buyer statements | Working | `/statement/<address>` exports a buyer's or principal's pacts as CSV, or JSON with `?format=json`: amounts, state, and a link to each receipt's certificate. A principal's statement covers its agents |
 | Feeds | Working | Atom feeds of state changes: `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`. Entry times are when Studio recorded the change, since events carry a ledger and no clock |
@@ -134,6 +135,8 @@ deployed, and the verifier), use the local stack: `pnpm stack:up`, then `pnpm st
 | `FACILITATOR_API_KEY` | Optional. With `FACILITATOR_URL`, lets Studio hand a checked `release` to the facilitator's `/pact/submit`, which pays the fee. Unset, the release button is replaced by the CLI command and nothing is sent |
 | `INDEX_START_LEDGER`, `REFUND_VAULT_IDS` | First ledger to index; RefundVaults whose refunds are indexed |
 | `ANCHORER_SECRET` | `ReceiptAnchor` admin key, testnet only (refused on pubnet) |
+| `KEEPER_SECRET` | Optional, test networks only. The account that pays the keepers' fees; the anchorer's key is used when unset |
+| `KEEPER_TTL_THRESHOLD_LEDGERS` | Optional. Extend the contract's TTL when less than this is left (default: two weeks of ledgers) |
 | `ANCHORER_SECRET_REF` | KMS reference to the anchorer key for pubnet (not supported yet) |
 | `ANCHOR_MAX_BATCH_SIZE` | Maximum receipts to anchor per batch (default: 100, hard cap: 1000) |
 | `ANCHOR_MIN_INTERVAL_SECONDS` | Minimum elapsed seconds between anchored batches (default: 0) |
@@ -174,6 +177,7 @@ The routes the app serves, described for programs in [`docs/openapi.yaml`](docs/
 | `GET /api/pacts/:id` | API | A pact and its events |
 | `GET /api/certificates/:id` | API | A certificate: `pending` until anchored, then `anchored` with its proof |
 | `GET /api/sync` | Cron | One indexer cycle (requires `CRON_SECRET`) |
+| `GET /api/keeper` | Cron | One keeper pass: extend the contract's TTL, release what is due (requires `CRON_SECRET`) |
 | `GET /api/anchor` | Cron | One anchoring cycle (requires `CRON_SECRET`) |
 | `GET /api/ops/health` | Ops | Health and monitoring signals, field by field in [Ops health](#ops-health) |
 | `GET /api/ops/liveness` | Ops | Liveness probe for deployment health checks |

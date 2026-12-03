@@ -257,6 +257,50 @@ const schemas: Record<string, Schema> = {
       retryAfterSeconds: { type: "integer", description: "With `throttled`, or a sponsor refusal that named a wait. Also sent as `Retry-After`." },
     },
   },
+  KeeperRun: {
+    type: "object",
+    description: "What one keeper pass did.",
+    required: ["ok", "report"],
+    properties: {
+      ok: { type: "boolean" },
+      report: {
+        type: "object",
+        required: ["ledger", "ttl", "release"],
+        properties: {
+          ledger: { type: "integer", description: "The ledger the pass started at." },
+          keeper: { type: ["string", "null"], description: "The account that paid the fees, or null when none is configured." },
+          ttl: {
+            type: "object",
+            required: ["kind", "entries"],
+            properties: {
+              kind: { type: "string", enum: ["healthy", "extended", "skipped", "failed"] },
+              entries: { type: "array", items: { type: "object", required: ["entry"], properties: { entry: { type: "string", enum: ["instance", "code"] } } } },
+            },
+          },
+          release: {
+            type: "object",
+            required: ["due", "attempted", "records", "deferred"],
+            properties: {
+              due: { type: "integer" },
+              attempted: { type: "integer" },
+              deferred: { type: "integer" },
+              records: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["pactId", "outcome"],
+                  properties: {
+                    pactId: { type: "string", pattern: PACT_ID },
+                    outcome: { type: "string", enum: ["released", "already-closed", "not-releasable", "failed"] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   Pact: pact,
   PactEvent: pactEvent,
   PactDetails: {
@@ -499,6 +543,22 @@ const paths: Record<string, Record<string, Operation>> = {
         "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
         "503": { description: "`CRON_SECRET` is not configured, so the route will not run.", content: json({ $ref: "#/components/schemas/Error" }) },
         "500": error,
+      },
+    },
+  },
+  "/api/keeper": {
+    get: {
+      operationId: "runKeepers",
+      tags: ["Internal"],
+      summary: "One keeper pass: keep the contract alive, release escrow that is due",
+      "x-internal": true,
+      description:
+        "Internal: scheduled hourly by `studio-cron` with the `CRON_SECRET` bearer token (ADR-024). Extends the `pact` contract's instance and code TTL when less than two weeks is left (restoring them first if archived), then releases up to ten escrow pacts the chain confirms are due, through the sponsor if one is configured or with the keeper key. Pays fees, so it fails closed when `CRON_SECRET` is unset.",
+      responses: {
+        "200": { description: "The pass ran and nothing failed. `report` says what was extended and released.", content: json({ $ref: "#/components/schemas/KeeperRun" }) },
+        "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
+        "500": { description: "The pass ran but part of it failed; `report` says which part, so the scheduler's run goes red.", content: json({ $ref: "#/components/schemas/KeeperRun" }) },
+        "503": { description: "`CRON_SECRET` is not configured, or the chain could not be reached to start.", content: json({ $ref: "#/components/schemas/Error" }) },
       },
     },
   },
