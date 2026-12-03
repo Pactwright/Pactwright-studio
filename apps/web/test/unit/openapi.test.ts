@@ -57,11 +57,17 @@ vi.mock("@/lib/release-chain", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/release-chain")>();
   return { ...actual, checkRelease: vi.fn(), submitThroughSponsor: vi.fn(), currentLedger: vi.fn() };
 });
+vi.mock("@/lib/keeper", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/keeper")>();
+  return { ...actual, runKeepers: vi.fn() };
+});
 vi.mock("@/lib/ops/history", () => ({ recordProbeHistory: vi.fn(), shouldDeliverAlerts: vi.fn() }));
 vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 
 import { GET as anchorRoute } from "@/app/api/anchor/route";
 import { GET as backfillRoute } from "@/app/api/backfill/route";
+import { GET as keeperRoute } from "@/app/api/keeper/route";
+import { runKeepers } from "@/lib/keeper";
 import { GET as certificateRoute } from "@/app/api/certificates/[id]/route";
 import { POST as verifyRoute } from "@/app/api/certificates/verify/route";
 import { GET as healthRoute } from "@/app/api/ops/health/route";
@@ -608,6 +614,29 @@ describe("#83 the internal cron routes answer as documented", () => {
     process.env.CRON_SECRET = SECRET;
     vi.mocked(anchor).mockRejectedValue(new Error("signer has no funds"));
     await answers("GET", "/api/anchor", 500, await anchorRoute(authorized()));
+  });
+
+  it("GET /api/keeper answers what the pass did, 500 when part of it failed, and 401/503 like the other cron routes", async () => {
+    const report = (over: object = {}) => ({
+      ledger: 6_006_000,
+      keeper: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      ttl: { kind: "healthy", entries: [{ entry: "instance", liveUntil: 6_500_000, remaining: 494_000 }, { entry: "code", liveUntil: 6_500_000, remaining: 494_000 }] },
+      release: { due: 1, attempted: 1, deferred: 0, records: [{ pactId: PACT_ID, outcome: "released", via: "keeper", txHash: "ab".repeat(32) }] },
+      ...over,
+    });
+    const keeperGet = (req: Request) => keeperRoute(new Request(req.url.replace("/api/sync", "/api/keeper"), { headers: req.headers }));
+    vi.mocked(runKeepers).mockResolvedValue(report() as never);
+    await answers("GET", "/api/keeper", 200, await keeperGet(authorized()));
+
+    vi.mocked(runKeepers).mockResolvedValue(report({ ttl: { kind: "failed", reason: "rpc", entries: [] } }) as never);
+    const failed = (await answers("GET", "/api/keeper", 500, await keeperGet(authorized()))) as { ok: boolean };
+    expect(failed.ok).toBe(false);
+
+    await answers("GET", "/api/keeper", 401, await keeperGet(at("/api/keeper")));
+    vi.mocked(runKeepers).mockRejectedValue(new Error("the chain did not answer"));
+    await answers("GET", "/api/keeper", 503, await keeperGet(authorized()));
+    delete process.env.CRON_SECRET;
+    await answers("GET", "/api/keeper", 503, await keeperGet(authorized()));
   });
 
   it("GET /api/backfill answers the ranges it closed", async () => {

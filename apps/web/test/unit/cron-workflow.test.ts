@@ -65,3 +65,14 @@ describe("#60 studio-cron drives sync and anchor independently", () => {
     expect(workflow).not.toMatch(/echo[^\n]*\$\{?(CRON_SECRET|STUDIO_URL)\b/);
   });
 });
+
+describe("ADR-024 the keeper runs hourly, after anchoring, under its own lock", () => {
+  it("has its own job and group, runs on the hourly tick even when anchoring failed, and does not retry", () => {
+    const body = jobBody("keeper");
+    expect(body).toContain("group: studio-cron-keeper");
+    expect(body).toContain("needs: anchor");
+    expect(body).toContain("always() && github.event.schedule == '7 * * * *'");
+    expect(body).toContain("/api/keeper");
+    expect(body).not.toContain("--retry");
+  });
+});

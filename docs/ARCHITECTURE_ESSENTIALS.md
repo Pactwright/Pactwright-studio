@@ -69,7 +69,7 @@
 - Indexer: RPC `getEvents` + **backfill** from a history source; alert at 50% of RPC retention.
 - Anchorer: **reconcile from chain first**; batch ≤ `get_max_batch_size()`; respect `min_anchor_interval`.
 - Certificates: `pending` → `anchored`.
-- Release clock (ADR-021): Studio may offer `release` only after simulating it on-chain; the facilitator pays and submits. **Studio never trusts its index alone, and signs no pact call** except `open` from the playground's demo buyer, on test networks only (ADR-023).
+- Release clock (ADR-021): Studio may offer `release` only after simulating it on-chain; the facilitator pays and submits. **Studio never trusts its index alone, and signs no pact call** except `open` from the playground's demo buyer and `release` from the keeper, on test networks only (ADR-023, ADR-024). The keeper also extends the contract's TTL.
 
 ## 11. Interfaces [§8]
 - 402: `accepts[].extra.pactwright` (v2): mode, condition, deliveryKey, verifier, verifierUrl, verify, pactContract, silence, deadlines, refundVault, refundWindowLedgers, meter. M0 uses scheme `exact`; M2 scheme `pact`.
