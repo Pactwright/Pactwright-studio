@@ -429,7 +429,7 @@ process.exit(${exitCode});
 
   it("records the machine the measurements ran on", async () => {
     const { reports, out } = await runMode({});
-    const md = readFileSync(join(reports, "summary.md"), "utf8");
+    readFileSync(join(reports, "summary.md"), "utf8");
     const json = JSON.parse(readFileSync(join(reports, "summary.json"), "utf8")) as {
       host: { cpus: number; node: string; load1: number | null } | null;
     };

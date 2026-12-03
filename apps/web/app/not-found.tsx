@@ -1,3 +1,4 @@
+import Link from "next/link";
 export default function NotFound() {
   return (
     <main className="shell">
@@ -10,8 +11,8 @@ export default function NotFound() {
         </p>
         <nav aria-label="Other views">
           <p className="prose">
-            <a href="/">Look up a pact by ID</a> · <a href="/pacts">Browse the ledger</a> ·{" "}
-            <a href="/verify">Verify a certificate</a>
+            <Link href="/">Look up a pact by ID</Link> · <Link href="/pacts">Browse the ledger</Link> ·{" "}
+            <Link href="/verify">Verify a certificate</Link>
           </p>
         </nav>
       </article>

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test": "vitest run",
     "check-brand": "node scripts/check-brand.mjs",
     "e2e": "playwright test",
@@ -29,6 +30,8 @@
     "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.5",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0"
   }

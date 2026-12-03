@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 
@@ -90,12 +91,10 @@ const NAV_ITEMS: NavItem[] = [
 
 export function SiteNav() {
   const path = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  // Close mobile drawer on route navigation
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [path]);
+  // The drawer is open only for the route it was opened on, so navigating closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const mobileOpen = openOn === path;
+  const setMobileOpen = (open: boolean) => setOpenOn(open ? path : null);
 
   // Prevent background scroll when mobile navigation is open
   useEffect(() => {
@@ -135,9 +134,9 @@ export function SiteNav() {
         })}
       </nav>
 
-      <a className="cta cta--nav" href="/#simulator">
+      <Link className="cta cta--nav" href="/#simulator">
         Run a settlement
-      </a>
+      </Link>
 
       <button
         type="button"
@@ -191,9 +190,9 @@ export function SiteNav() {
               })}
             </div>
             <div className="mobile-nav-footer">
-              <a href="/#simulator" className="cta mobile-cta" onClick={() => setMobileOpen(false)}>
+              <Link href="/#simulator" className="cta mobile-cta" onClick={() => setMobileOpen(false)}>
                 Run a settlement
-              </a>
+              </Link>
             </div>
           </nav>
         </div>

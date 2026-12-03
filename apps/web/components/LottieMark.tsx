@@ -73,7 +73,7 @@ export function LottieMark({
           // Dynamic import keeps lottie-web out of the first-load JS bundle.
           const mod = await import("lottie-web");
           if (disposed) return;
-          const lottie = (mod as any).default ?? mod;
+          const lottie = ("default" in mod ? mod.default : mod) as typeof import("lottie-web").default;
 
           const instance: AnimationItem = lottie.loadAnimation({
             container: host,

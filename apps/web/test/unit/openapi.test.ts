@@ -293,7 +293,7 @@ describe("#83 every route the code has is in the document", () => {
   });
 
   it("tags the internal operations Internal, so they are separate in the rendered document", () => {
-    for (const { method, path, operation } of documentedOperations()) {
+    for (const { operation } of documentedOperations()) {
       const tags = [...operation.tags];
       expect(tags.includes("Internal")).toBe(Boolean(operation["x-internal"]));
       expect(tags.length).toBeGreaterThan(0);

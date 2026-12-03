@@ -5,7 +5,7 @@ import { HowItWorks } from "@/components/HowItWorks";
 import { FaqSection } from "@/components/FaqSection";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { LottieMark } from "@/components/LottieMark";
-import { SealedPact, TheSplit, StageRail, AgentHandoff } from "@/components/illustrations";
+import { SealedPact, TheSplit, AgentHandoff } from "@/components/illustrations";
 import { formatUsdc, modeName } from "@/lib/format";
 import type { PactRow } from "@/lib/types";
 
