@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | Last updated | 2026-12-03 |
-| Progress | **44 / 49 tasks (90%)** |
+| Progress | **45 / 50 tasks (90%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 29 | 24 | 83% |
+| Phase 5 — Studio MVP | 30 | 25 | 83% |
 | Phase 7 — v1 | 7 | 7 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 6 | 6 | 100% |
@@ -68,6 +68,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-27** Seller doctor: check a seller endpoint the way a buyer's agent would and say what to fix — core · M · K-21 · `feat/seller-doctor` (2026-12-03) · A Studio page, not a CLI command
 - [x] **S-28** TTL keeper: extend the `pact` contract's instance and code before they archive, so no caller pays the restore — core · M · S-19 · ADR-024 · `feat/keepers` (2026-12-03)
 - [x] **S-29** Auto-release keeper: release escrow the chain confirms is due, on a schedule — core · M · S-19 · ADR-024 · `feat/keepers` (2026-12-03)
+- [x] **S-30** Live canary on `/status`: record each scheduled testnet pact and show the last live purchase — core · M · S-27, Kit K-27 · `feat/canary` (2026-12-03)
 
 ## Phase 7 — v1
 
@@ -99,6 +100,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-03 | `feat/canary` | S-30 (new, `[x]`) | `/status` showed Studio's own machinery, but nothing proved a whole purchase still worked. `POST /api/ops/canary` (behind `CRON_SECRET`) takes each run that Kit's `pactwright canary` posts (scheduled every 6 h from `pactwright-evidence`), checks it field by field before a public page shows it (hex ids, a known failing step, no run that is both ok and failed, an ok run must have a pact and an ALLOW, error capped at 300 characters, only the envelope's sha256 kept), and stores it in `ops_canary_runs` (migration 008) and as the `canary` signal in `ops_probe_runs`, in one transaction. `/status` gets a "Live purchase" check row and a "Last live purchase" section: when, completed or the step it stopped at with the reason and the last complete run, the pact id, the payment on stellar.expert and the signed envelope at the verifier; unreadable and empty are stated. OpenAPI documents 201/400/401/503, each produced by a test; 707 unit tests. |
 | 2026-12-03 | `feat/keepers` (merge `main`) | — | Brought this branch up to date with `main` after `feat/seller-doctor` (S-27) and then `test/release-rule-vectors` (#140, XC-18) merged: conflicts were the CHANGELOG, README status table and ROADMAP (header count, Phase 5 totals, task list, update log), with every addition from both sides kept. Header corrected to 44/49. No code change. |
 | 2026-12-03 | `feat/keepers` | S-28, S-29 (new, `[x]`) | Two costs were left to whoever came along: the `pact` contract's instance and code archive after a quiet month and the next caller pays the restore (about 11.8 XLM on testnet on 2026-11-30), and escrow past its deadlines waits for someone to call `release` (`a81d85e8…` waited 32 days). `GET /api/keeper` (ADR-024, Proposed; hourly in `studio-cron` after anchoring, own lock, no retry) reads the instance and code TTL with `getLedgerEntries` and, below two weeks left, extends both to about 60 days, restoring first if archived; then simulates `release` for up to ten pacts the index shows as due and sends only those the chain confirms, through the sponsor when configured and with `KEEPER_SECRET` (or the anchorer's key) otherwise or when the sponsor refuses. Refused on pubnet, as the anchorer's raw key is. A pass where part failed answers 500 with the report, so the run goes red. Run on a local network (ADR-022): TTL 518,377 → 1,036,788 ledgers left, a due pact released on-chain (state Released, 1 USDC to the buyer) and indexed, a second pass did nothing, and no secret gets 401. Not run against an archived contract; unit-tested. 601 unit tests (14 new, incl. the route's four documented statuses), workflow test for the new job. |
 | 2026-12-03 | `test/release-rule-vectors` | XC-18 (new, `[x]`) | `lib/release.ts` restates the contract's `release` rule, and the pact page, the release board and the keeper all act on it, with nothing checking it against the contract. `test/fixtures/release_rule.json` is now the file the contract's test suite writes by calling `release` in 55 scenarios (contracts#120), pinned by sha256 so updating it is deliberate, and `release-rule-vectors.test.ts` runs the TypeScript rule over every case: `released` must read as open, `not_releasable` as pending, `invalid_state` as closed. All 55 agree. Checked that it bites: turning the silence comparison from `>` into `>=` fails exactly the case at ledger 1120, the verdict deadline. 644 unit tests. |

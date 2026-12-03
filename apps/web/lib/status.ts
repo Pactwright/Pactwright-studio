@@ -18,6 +18,7 @@ export const SIGNAL_NAMES: Record<string, { label: string; meaning: string }> = 
   anchor_verification: { label: "Anchored proofs", meaning: "A sampled proof is re-checked against the chain after each anchor." },
   verifier_error_rate: { label: "Verifier", meaning: "The share of verdict requests the verifier failed." },
   sponsor_balance: { label: "Fee account", meaning: "The balance of the account that pays network fees." },
+  canary: { label: "Live purchase", meaning: "Every six hours a real testnet pact is bought, its receipt checked and a verdict signed." },
 };
 
 export interface SignalStatus {
