@@ -204,6 +204,13 @@ pnpm test                     # 62 unit tests
 pnpm --filter web e2e         # 3 Playwright end-to-end tests
 ```
 
+### Exact-refund pacts
+
+Exact-refund pacts are plain USDC transfers, so Studio learns about them from the facilitator's record
+(`GET /pactwright/exact-pacts`) and shows one only after recomputing its pact id and reading the transfer
+from Horizon ([ADR-026](docs/adr/ADR-026-exact-refund-pacts.md)). Needs `FACILITATOR_URL`; `HORIZON_URL`
+and `USDC_ISSUER` default to the network's own.
+
 ### Webhooks
 
 Get a signed POST every time a pact an address buys or sells changes state (opened, paid, verdict,

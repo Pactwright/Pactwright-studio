@@ -65,6 +65,10 @@ vi.mock("@/lib/webhooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/webhooks")>();
   return { ...actual, registerWebhook: vi.fn(), readWebhook: vi.fn(), deleteWebhook: vi.fn(), enqueueNewEvents: vi.fn(), deliverDue: vi.fn() };
 });
+vi.mock("@/lib/exact-pacts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/exact-pacts")>();
+  return { ...actual, syncExactPacts: vi.fn(), exactPactDeps: vi.fn() };
+});
 vi.mock("@/lib/keeper", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/keeper")>();
   return { ...actual, runKeepers: vi.fn() };
@@ -75,6 +79,8 @@ vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 import { GET as anchorRoute } from "@/app/api/anchor/route";
 import { GET as backfillRoute } from "@/app/api/backfill/route";
 import { GET as keeperRoute } from "@/app/api/keeper/route";
+import { GET as exactPactsRoute } from "@/app/api/exact-pacts/route";
+import { syncExactPacts, exactPactDeps } from "@/lib/exact-pacts";
 import { POST as createWebhookRoute } from "@/app/api/webhooks/route";
 import { GET as getWebhookRoute, DELETE as deleteWebhookRoute } from "@/app/api/webhooks/[id]/route";
 import { GET as webhookPassRoute } from "@/app/api/webhooks/deliver/route";
@@ -742,6 +748,18 @@ describe("#83 the internal cron routes answer as documented", () => {
     await answers("GET", "/api/webhooks/deliver", 503, await run(authorized()));
     delete process.env.CRON_SECRET;
     await answers("GET", "/api/webhooks/deliver", 503, await run(authorized()));
+  });
+
+  it("GET /api/exact-pacts indexes what checks out, and says when a source stopped it", async () => {
+    const run = (req: Request) => exactPactsRoute(new Request(req.url.replace("/api/sync", "/api/exact-pacts"), { headers: req.headers }));
+    vi.mocked(exactPactDeps).mockReturnValue({ network: "stellar:testnet", usdcIssuer: "G", page: vi.fn(), transfers: vi.fn() });
+    vi.mocked(syncExactPacts).mockResolvedValue({ read: 2, stored: 1, skipped: [{ pactId: PACT_ID, reason: "the pact id is not derived from payer, payee, nonce and condition" }] });
+    await answers("GET", "/api/exact-pacts", 200, await run(authorized()));
+    vi.mocked(syncExactPacts).mockResolvedValue({ read: 1, stored: 1, skipped: [], stoppedAt: { cursor: 4, reason: "Horizon could not be read: timeout" } });
+    await answers("GET", "/api/exact-pacts", 503, await run(authorized()));
+    vi.mocked(exactPactDeps).mockReturnValue(["FACILITATOR_URL"]);
+    await answers("GET", "/api/exact-pacts", 503, await run(authorized()));
+    await answers("GET", "/api/exact-pacts", 401, await run(at("/api/exact-pacts")));
   });
 
   it("GET /api/backfill answers the ranges it closed", async () => {

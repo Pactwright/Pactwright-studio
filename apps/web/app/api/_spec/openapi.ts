@@ -345,6 +345,23 @@ const schemas: Record<string, Schema> = {
       delivery: { type: "object", required: ["attempted", "delivered", "failed"], properties: { attempted: { type: "integer" }, delivered: { type: "integer" }, failed: { type: "integer" } } },
     },
   },
+  ExactPactPass: {
+    type: "object",
+    required: ["ok", "result"],
+    properties: {
+      ok: { type: "boolean" },
+      result: {
+        type: "object",
+        required: ["read", "stored", "skipped"],
+        properties: {
+          read: { type: "integer" },
+          stored: { type: "integer" },
+          skipped: { type: "array", items: { type: "object", required: ["pactId", "reason"], properties: { pactId: { type: "string" }, reason: { type: "string" } } } },
+          stoppedAt: { type: "object", required: ["cursor", "reason"], properties: { cursor: { type: "integer" }, reason: { type: "string" } } },
+        },
+      },
+    },
+  },
   KeeperRun: {
     type: "object",
     description: "What one keeper pass did.",
@@ -723,6 +740,24 @@ const paths: Record<string, Record<string, Operation>> = {
         "200": { description: "What was queued and sent.", content: json({ $ref: "#/components/schemas/WebhookPass" }) },
         "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
         "503": { description: "`CRON_SECRET` is not configured, or the database did not answer.", content: json({ $ref: "#/components/schemas/Error" }) },
+      },
+    },
+  },
+  "/api/exact-pacts": {
+    get: {
+      operationId: "runExactPactPass",
+      tags: ["Internal"],
+      summary: "Index exact-refund pacts from the facilitator's record, checking each one",
+      "x-internal": true,
+      description:
+        "Internal: called by `studio-cron` after each sync, with the `CRON_SECRET` bearer token (ADR-026). Reads the facilitator's `GET /pactwright/exact-pacts` after its cursor and stores a pact only when Studio's own pact id matches and Horizon confirms a USDC transfer of exactly the cap from buyer to seller. A record that fails a check is skipped and listed.",
+      responses: {
+        "200": { description: "The pass ran to the end of the record.", content: json({ $ref: "#/components/schemas/ExactPactPass" }) },
+        "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
+        "503": {
+          description: "Not configured (`FACILITATOR_URL`), the database did not answer, or a source could not be read: then `error` is why and `result` is the pass up to that point, which is kept.",
+          content: json({ $ref: "#/components/schemas/Error" }),
+        },
       },
     },
   },
