@@ -686,6 +686,10 @@ code,
   --ink: var(--ink-rose);
 }
 
+.stamp[data-ink="amber"] {
+  --ink: var(--ink-amber);
+}
+
 .stamp[data-ink="indigo"] {
   --ink: var(--ink-indigo);
 }
@@ -1459,6 +1463,14 @@ code,
   border-left: 3px solid var(--moss);
   border-radius: 0 10px 10px 0;
   background: var(--surface);
+}
+
+.status-row[data-level="warn"] {
+  border-left-color: var(--brass);
+}
+
+.status-row[data-level="skip"] {
+  border-left-color: var(--faint);
 }
 
 .status-row[data-healthy="false"] {

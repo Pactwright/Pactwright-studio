@@ -34,6 +34,9 @@ export default async function MerchantDashboardPage({
         <p className="prose">
           Seller account <AccountLink address={seller.address} truncate={false} />
         </p>
+        <p className="actions">
+          <a href="/doctor">Check an endpoint with the seller doctor</a>
+        </p>
 
         {allSellers.length > 1 && (
           <nav className="chooser" aria-label="Choose a seller">
