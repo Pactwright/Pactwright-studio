@@ -76,3 +76,15 @@ describe("ADR-024 the keeper runs hourly, after anchoring, under its own lock", 
     expect(body).not.toContain("--retry");
   });
 });
+
+describe("S-31 webhooks go out after every sync, under their own lock", () => {
+  it("has its own job and group, runs after sync even when it failed, stays inside the tick, and does not retry", () => {
+    const body = jobBody("webhooks");
+    expect(body).toContain("group: studio-cron-webhooks");
+    expect(body).toContain("needs: sync");
+    expect(body).toContain("always()");
+    expect(body).toContain("/api/webhooks/deliver");
+    expect(body).not.toContain("--retry");
+    expect(Number(/^ {4}timeout-minutes:\s*(\d+)/m.exec(body)![1])).toBeLessThan(5);
+  });
+});

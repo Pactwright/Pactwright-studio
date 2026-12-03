@@ -204,6 +204,38 @@ pnpm test                     # 62 unit tests
 pnpm --filter web e2e         # 3 Playwright end-to-end tests
 ```
 
+### Webhooks
+
+Get a signed POST every time a pact an address buys or sells changes state (opened, paid, verdict,
+settled, meter closed, released, refunded). The events are public, so any address can be followed.
+
+```bash
+curl -X POST https://pactwright-studio.vercel.app/api/webhooks \
+  -H 'content-type: application/json' \
+  -d '{"address":"G…","url":"https://your.app/pactwright"}'
+# → { "id": "wh_…", "secret": "whsec_…", "manageToken": "whtok_…" }   (shown once: keep both)
+```
+
+Each delivery's body names the event (`type`, e.g. `pact.settled`), your `role` (buyer or seller), the pact
+and its amounts, and a link to its Studio page. Check the signature before trusting it:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verify(secret: string, header: string, body: string): boolean {
+  const { t, v1 } = Object.fromEntries(header.split(",").map((p) => p.split("=")));
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // older than five minutes: a replay
+  const expected = createHmac("sha256", secret).update(`${t}.${body}`).digest();
+  return timingSafeEqual(expected, Buffer.from(v1, "hex"));
+}
+// verify(secret, req.headers["pactwright-signature"], rawBody)
+```
+
+Answer any 2xx to acknowledge. Anything else, or no answer, is retried after 1, 5, 30, 120 and 720 minutes,
+then marked failed. Redirects are not followed, and only https URLs on public addresses are called.
+`GET /api/webhooks/{id}` with `Authorization: Bearer <manageToken>` shows the subscription and its last 50
+deliveries; `DELETE` stops it. Use the `Pactwright-Event-Id` header to ignore a delivery you already handled.
+
 ### Deploy
 
 Testnet is live at [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app), hosted on Vercel (project `pactwright-studio`, root directory `apps/web`). [`apps/web/vercel.json`](apps/web/vercel.json) runs the migrations before every build. Vercel's Hobby plan only runs crons daily, so the [`studio-cron`](.github/workflows/studio-cron.yml) GitHub Actions workflow asks for `/api/sync` every 5 minutes and `/api/anchor` every hour. It needs the repository secrets `STUDIO_URL` and `CRON_SECRET` (the same value as on Vercel), and fails loudly without them.
