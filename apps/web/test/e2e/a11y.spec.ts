@@ -50,6 +50,14 @@ const AUDITS: Audit[] = [
     },
   },
   {
+    label: "doctor",
+    path: "/doctor",
+    expect: async (page) => {
+      await expect(page.locator("h1")).toContainText("Seller doctor");
+      await expect(page.getByTestId("doctor-form")).toBeVisible();
+    },
+  },
+  {
     label: "status",
     path: "/status",
     expect: async (page) => {
