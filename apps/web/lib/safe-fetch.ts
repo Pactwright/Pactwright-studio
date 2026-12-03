@@ -117,8 +117,26 @@ export async function safeGet(input: string, options: SafeFetchOptions = {}): Pr
   return (options.request ?? requestPinned)(url, addresses[0]!, options.timeoutMs ?? FETCH_TIMEOUT_MS, options.maxBytes ?? MAX_BODY_BYTES);
 }
 
-/** One GET to a fixed address, with the URL's own name for TLS and the Host header. */
-export function requestPinned(url: URL, target: { address: string; family: number }, timeoutMs: number, maxBytes: number): Promise<SafeFetchResult> {
+/** POST `body` to `input` under the same rules as `safeGet`: public addresses only, pinned, no redirects. */
+export async function safePost(input: string, body: string, headers: Record<string, string>, options: SafeFetchOptions = {}): Promise<SafeFetchResult> {
+  return safeGet(input, { ...options, request: (url, target, timeoutMs, maxBytes) => (options.request ?? requestPinned)(url, target, timeoutMs, maxBytes, { method: "POST", headers, body }) });
+}
+
+/** What a pinned request sends: a GET by default. */
+export interface PinnedSend {
+  method: "GET" | "POST";
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+/** One request to a fixed address, with the URL's own name for TLS and the Host header. */
+export function requestPinned(
+  url: URL,
+  target: { address: string; family: number },
+  timeoutMs: number,
+  maxBytes: number,
+  send: PinnedSend = { method: "GET" },
+): Promise<SafeFetchResult> {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (result: SafeFetchResult) => {
@@ -135,8 +153,13 @@ export function requestPinned(url: URL, target: { address: string; family: numbe
         servername: isIP(url.hostname.replace(/^\[|\]$/g, "")) ? undefined : url.hostname,
         port: 443,
         path: url.pathname + url.search,
-        method: "GET",
-        headers: { Accept: "application/json", "User-Agent": "Pactwright-Studio-Doctor" },
+        method: send.method,
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "Pactwright-Studio-Doctor",
+          ...send.headers,
+          ...(send.body !== undefined ? { "Content-Length": String(Buffer.byteLength(send.body)) } : {}),
+        },
         // The pin: whatever the name resolves to now, connect to the address that was checked. Node asks
         // with `all: true` when it may try several addresses, and then expects a list back.
         lookup: ((_hostname: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) =>
@@ -175,6 +198,6 @@ export function requestPinned(url: URL, target: { address: string; family: numbe
       const tls = /CERT|SSL|TLS|self.signed|altname/i.test(`${err.code ?? ""} ${err.message}`);
       finish({ ok: false, reason: tls ? "tls" : "unreachable" });
     });
-    req.end();
+    req.end(send.body);
   });
 }

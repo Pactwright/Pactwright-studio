@@ -100,3 +100,27 @@ jobs:
       - name: Keep the contract alive and release what is due
         run: |
           curl -fsS --max-time 150 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/keeper"
+
+  # Webhooks (S-31): after every sync, queue the events it indexed and send what is due. Its own lock;
+  # `always()` so deliveries already queued still go out when a sync fails. No retry here: a delivery that
+  # failed waits for its own backoff, not for curl.
+  webhooks:
+    needs: sync
+    if: always() && github.event_name != 'workflow_dispatch'
+    concurrency:
+      group: studio-cron-webhooks
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      STUDIO_URL: ${{ secrets.STUDIO_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Check configuration
+        run: |
+          test -n "$STUDIO_URL" || { echo "::error::STUDIO_URL secret is not set"; exit 1; }
+          test -n "$CRON_SECRET" || { echo "::error::CRON_SECRET secret is not set"; exit 1; }
+
+      - name: Queue and deliver webhooks
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/webhooks/deliver"

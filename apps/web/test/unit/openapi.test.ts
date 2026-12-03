@@ -61,6 +61,10 @@ vi.mock("@/lib/canary", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/canary")>();
   return { ...actual, recordCanaryRun: vi.fn() };
 });
+vi.mock("@/lib/webhooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/webhooks")>();
+  return { ...actual, registerWebhook: vi.fn(), readWebhook: vi.fn(), deleteWebhook: vi.fn(), enqueueNewEvents: vi.fn(), deliverDue: vi.fn() };
+});
 vi.mock("@/lib/keeper", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/keeper")>();
   return { ...actual, runKeepers: vi.fn() };
@@ -71,6 +75,10 @@ vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 import { GET as anchorRoute } from "@/app/api/anchor/route";
 import { GET as backfillRoute } from "@/app/api/backfill/route";
 import { GET as keeperRoute } from "@/app/api/keeper/route";
+import { POST as createWebhookRoute } from "@/app/api/webhooks/route";
+import { GET as getWebhookRoute, DELETE as deleteWebhookRoute } from "@/app/api/webhooks/[id]/route";
+import { GET as webhookPassRoute } from "@/app/api/webhooks/deliver/route";
+import { registerWebhook, readWebhook, deleteWebhook, enqueueNewEvents, deliverDue } from "@/lib/webhooks";
 import { POST as canaryRoute } from "@/app/api/ops/canary/route";
 import { recordCanaryRun } from "@/lib/canary";
 import { runKeepers } from "@/lib/keeper";
@@ -678,6 +686,62 @@ describe("#83 the internal cron routes answer as documented", () => {
     await answers("POST", "/api/ops/canary", 503, await post(run));
     delete process.env.CRON_SECRET;
     await answers("POST", "/api/ops/canary", 503, await post(run));
+  });
+
+  it("POST /api/webhooks subscribes, refuses bad input and a sixth webhook, throttles, and fails closed on the database", async () => {
+    const post = (ip: string) =>
+      createWebhookRoute(
+        new Request("http://localhost/api/webhooks", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": ip },
+          body: JSON.stringify({ address: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", url: "https://hooks.example.com/p" }),
+        }),
+      );
+    vi.mocked(registerWebhook).mockResolvedValue({ ok: true, id: "wh_1", secret: "whsec_1", manageToken: "whtok_1", address: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", url: "https://hooks.example.com/p" });
+    await answers("POST", "/api/webhooks", 201, await post("203.0.113.1"));
+    vi.mocked(registerWebhook).mockResolvedValue({ ok: false, status: 400, problems: ["url is refused: private-address"] });
+    await answers("POST", "/api/webhooks", 400, await post("203.0.113.1"));
+    vi.mocked(registerWebhook).mockResolvedValue({ ok: false, status: 409, problems: ["this address already has 5 webhooks"] });
+    await answers("POST", "/api/webhooks", 409, await post("203.0.113.1"));
+    vi.mocked(registerWebhook).mockRejectedValue(new Error("db down"));
+    await answers("POST", "/api/webhooks", 503, await post("203.0.113.1"));
+    let last: Response | undefined;
+    for (let i = 0; i < 12; i++) last = await post("203.0.113.9");
+    await answers("POST", "/api/webhooks", 429, last!);
+  });
+
+  it("GET and DELETE /api/webhooks/{id} need the manage token", async () => {
+    const ctx = { params: Promise.resolve({ id: "wh_1" }) };
+    const withToken = (method: string) => new Request("http://localhost/api/webhooks/wh_1", { method, headers: { authorization: "Bearer whtok_1" } });
+    const view = { id: "wh_1", address: "G", url: "https://hooks.example.com/p", createdAt: "2026-12-03T00:00:00.000Z", active: true,
+      deliveries: [{ eventId: "41", type: "pact.settled", pactId: PACT_ID, status: "delivered" as const, attempts: 1, lastStatus: 200, lastError: null, nextAttemptAt: null, deliveredAt: "2026-12-03T00:01:00.000Z" }] };
+    vi.mocked(readWebhook).mockResolvedValue(view);
+    await answers("GET", "/api/webhooks/{id}", 200, await getWebhookRoute(withToken("GET"), ctx));
+    await answers("GET", "/api/webhooks/{id}", 401, await getWebhookRoute(new Request("http://localhost/api/webhooks/wh_1"), ctx));
+    vi.mocked(readWebhook).mockResolvedValue(null);
+    await answers("GET", "/api/webhooks/{id}", 404, await getWebhookRoute(withToken("GET"), ctx));
+    vi.mocked(readWebhook).mockRejectedValue(new Error("db down"));
+    await answers("GET", "/api/webhooks/{id}", 503, await getWebhookRoute(withToken("GET"), ctx));
+
+    vi.mocked(deleteWebhook).mockResolvedValue(true);
+    await answers("DELETE", "/api/webhooks/{id}", 200, await deleteWebhookRoute(withToken("DELETE"), ctx));
+    await answers("DELETE", "/api/webhooks/{id}", 401, await deleteWebhookRoute(new Request("http://localhost/api/webhooks/wh_1", { method: "DELETE" }), ctx));
+    vi.mocked(deleteWebhook).mockResolvedValue(false);
+    await answers("DELETE", "/api/webhooks/{id}", 404, await deleteWebhookRoute(withToken("DELETE"), ctx));
+    vi.mocked(deleteWebhook).mockRejectedValue(new Error("db down"));
+    await answers("DELETE", "/api/webhooks/{id}", 503, await deleteWebhookRoute(withToken("DELETE"), ctx));
+  });
+
+  it("GET /api/webhooks/deliver runs a pass behind CRON_SECRET", async () => {
+    const run = (req: Request) => webhookPassRoute(new Request(req.url.replace("/api/sync", "/api/webhooks/deliver"), { headers: req.headers }));
+    vi.mocked(enqueueNewEvents).mockResolvedValue({ scanned: 3, queued: 2 });
+    vi.mocked(deliverDue).mockResolvedValue({ attempted: 2, delivered: 1, failed: 0 });
+    await answers("GET", "/api/webhooks/deliver", 200, await run(authorized()));
+    await answers("GET", "/api/webhooks/deliver", 401, await run(at("/api/webhooks/deliver")));
+    vi.mocked(enqueueNewEvents).mockRejectedValue(new Error("db down"));
+    await answers("GET", "/api/webhooks/deliver", 503, await run(authorized()));
+    delete process.env.CRON_SECRET;
+    await answers("GET", "/api/webhooks/deliver", 503, await run(authorized()));
   });
 
   it("GET /api/backfill answers the ranges it closed", async () => {

@@ -25,6 +25,9 @@ tags:
     description: Receipts and their on-chain proofs.
   - name: Ops
     description: Monitoring probes.
+  - name: Webhooks
+    description: >-
+      Signed POSTs for every state change of the pacts an address buys or sells.
   - name: Internal
     description: >-
       Cron and operator routes behind `CRON_SECRET`. Documented so the shapes are not folklore;
@@ -481,6 +484,165 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/webhooks:
+    post:
+      operationId: createWebhook
+      tags: [Webhooks]
+      summary: "Get a signed POST for every state change of an address's pacts"
+      description: >-
+        Anyone may subscribe to any address: the events are already public. Only events after
+        the subscription are sent. Each delivery is a JSON body signed with
+        `Pactwright-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`;
+        reject one older than five minutes. A failed delivery is retried after 1, 5, 30, 120 and
+        720 minutes, then marked failed. At most five webhooks per address, and ten
+        subscriptions an hour from one client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+      responses:
+        "201":
+          description: "Subscribed. Keep `secret` and `manageToken`: they are not shown again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookCreated"
+        "400":
+          description: "The address or URL is refused; `problems` says why."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvalidWebhook"
+        "409":
+          description: The address already has five webhooks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvalidWebhook"
+        "429":
+          description: >-
+            Too many subscriptions from this client; `Retry-After` says when to try again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The database did not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  "/api/webhooks/{id}":
+    get:
+      operationId: getWebhook
+      tags: [Webhooks]
+      summary: A webhook and its delivery log
+      description: >-
+        Needs the manage token as a Bearer token. A wrong id and a wrong token get the same 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The subscription and its last 50 deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+        "401":
+          description: No Bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No webhook with this id and token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The database did not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteWebhook
+      tags: [Webhooks]
+      summary: Stop a webhook
+      description: >-
+        Needs the manage token. Pending deliveries are dropped; the log of past ones is kept.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stopped.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        "401":
+          description: No Bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No active webhook with this id and token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The database did not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/webhooks/deliver:
+    get:
+      operationId: runWebhookPass
+      tags: [Internal]
+      summary: Queue newly indexed events and send the deliveries that are due
+      x-internal: true
+      description: >-
+        Internal: called by `studio-cron` after each sync, with the `CRON_SECRET` bearer token.
+        Sends at most 50 deliveries a pass through the same pinned, public-addresses-only client
+        the doctor uses.
+      responses:
+        "200":
+          description: What was queued and sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookPass"
+        "401":
+          description: Wrong secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "`CRON_SECRET` is not configured, or the database did not answer."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/backfill:
     get:
       operationId: runBackfill
@@ -647,6 +809,118 @@ components:
           type: array
           items:
             type: string
+    WebhookRequest:
+      type: object
+      required: [address, url]
+      properties:
+        address:
+          type: string
+          description: "A Stellar account (G…): every pact it buys or sells is sent."
+        url:
+          type: string
+          description: >-
+            https on port 443, a public address, no credentials. Redirects are not followed.
+    WebhookCreated:
+      type: object
+      required: [id, address, url, secret, manageToken, note]
+      properties:
+        id:
+          type: string
+        address:
+          type: string
+        url:
+          type: string
+        secret:
+          type: string
+          description: >-
+            Signs every delivery (`Pactwright-Signature: t=…,v1=hex HMAC-SHA256(secret,
+            "t.body")`). Shown only once.
+        manageToken:
+          type: string
+          description: >-
+            Reads and deletes the subscription. Shown only once; Studio keeps only its hash.
+        note:
+          type: string
+    InvalidWebhook:
+      type: object
+      required: [error, problems]
+      properties:
+        error:
+          type: string
+          enum: [invalid_subscription]
+        problems:
+          type: array
+          items:
+            type: string
+    WebhookDelivery:
+      type: object
+      required: [eventId, type, pactId, status, attempts]
+      properties:
+        eventId:
+          type: string
+        type:
+          type: string
+          description: >-
+            `pact.opened`, `pact.paid`, `pact.verdict`, `pact.settled`, `pact.meter_closed`,
+            `pact.released` or `pact.refunded`.
+        pactId:
+          type: string
+        status:
+          type: string
+          enum: [pending, delivered, failed]
+        attempts:
+          type: integer
+        lastStatus:
+          type: [integer, "null"]
+        lastError:
+          type: [string, "null"]
+        nextAttemptAt:
+          type: [string, "null"]
+        deliveredAt:
+          type: [string, "null"]
+    Webhook:
+      type: object
+      required: [id, address, url, createdAt, active, deliveries]
+      properties:
+        id:
+          type: string
+        address:
+          type: string
+        url:
+          type: string
+        createdAt:
+          type: string
+        active:
+          type: boolean
+        deliveries:
+          type: array
+          description: "The last 50, newest first."
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+    WebhookPass:
+      type: object
+      required: [ok, scan, delivery]
+      properties:
+        ok:
+          type: boolean
+        scan:
+          type: object
+          required: [scanned, queued]
+          properties:
+            scanned:
+              type: integer
+            queued:
+              type: integer
+        delivery:
+          type: object
+          required: [attempted, delivered, failed]
+          properties:
+            attempted:
+              type: integer
+            delivered:
+              type: integer
+            failed:
+              type: integer
     KeeperRun:
       type: object
       description: What one keeper pass did.
