@@ -57,6 +57,10 @@ vi.mock("@/lib/release-chain", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/release-chain")>();
   return { ...actual, checkRelease: vi.fn(), submitThroughSponsor: vi.fn(), currentLedger: vi.fn() };
 });
+vi.mock("@/lib/canary", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/canary")>();
+  return { ...actual, recordCanaryRun: vi.fn() };
+});
 vi.mock("@/lib/keeper", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/keeper")>();
   return { ...actual, runKeepers: vi.fn() };
@@ -67,6 +71,8 @@ vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 import { GET as anchorRoute } from "@/app/api/anchor/route";
 import { GET as backfillRoute } from "@/app/api/backfill/route";
 import { GET as keeperRoute } from "@/app/api/keeper/route";
+import { POST as canaryRoute } from "@/app/api/ops/canary/route";
+import { recordCanaryRun } from "@/lib/canary";
 import { runKeepers } from "@/lib/keeper";
 import { GET as certificateRoute } from "@/app/api/certificates/[id]/route";
 import { POST as verifyRoute } from "@/app/api/certificates/verify/route";
@@ -637,6 +643,41 @@ describe("#83 the internal cron routes answer as documented", () => {
     await answers("GET", "/api/keeper", 503, await keeperGet(authorized()));
     delete process.env.CRON_SECRET;
     await answers("GET", "/api/keeper", 503, await keeperGet(authorized()));
+  });
+
+  it("POST /api/ops/canary records a run, refuses a malformed one, and fails closed", async () => {
+    const post = (body: unknown, secret: string | null = SECRET) =>
+      canaryRoute(
+        new Request("http://localhost/api/ops/canary", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
+          body: JSON.stringify(body),
+        }),
+      );
+    const run = {
+      ok: true,
+      sellerUrl: "https://pactwright-demo-seller.vercel.app/fortune",
+      pactId: PACT_ID,
+      paymentTx: "cd".repeat(32),
+      receiptVerified: true,
+      evidenceUri: "https://raw.githubusercontent.com/Pactwright/pactwright-evidence/main/" + "ef".repeat(32),
+      verdict: "ALLOW",
+      envelopeRef: "verdict-v1 sha256=" + "aa".repeat(32),
+      swept: true,
+      startedAt: "2026-12-03T12:00:00.000Z",
+      durationMs: 41_200,
+    };
+    vi.mocked(recordCanaryRun).mockResolvedValue();
+    await answers("POST", "/api/ops/canary", 201, await post(run));
+    expect(vi.mocked(recordCanaryRun).mock.calls[0]![0]).toMatchObject({ ok: true, envelopeSha256: "aa".repeat(32), verdict: "ALLOW" });
+
+    const bad = (await answers("POST", "/api/ops/canary", 400, await post({ ...run, ok: true, failedAt: "verdict" }))) as { problems: string[] };
+    expect(bad.problems).toContain("a run that failed at a step is not ok");
+    await answers("POST", "/api/ops/canary", 401, await post(run, "wrong"));
+    vi.mocked(recordCanaryRun).mockRejectedValue(new Error("connection refused"));
+    await answers("POST", "/api/ops/canary", 503, await post(run));
+    delete process.env.CRON_SECRET;
+    await answers("POST", "/api/ops/canary", 503, await post(run));
   });
 
   it("GET /api/backfill answers the ranges it closed", async () => {

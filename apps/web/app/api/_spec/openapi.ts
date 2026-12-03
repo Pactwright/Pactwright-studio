@@ -257,6 +257,33 @@ const schemas: Record<string, Schema> = {
       retryAfterSeconds: { type: "integer", description: "With `throttled`, or a sponsor refusal that named a wait. Also sent as `Retry-After`." },
     },
   },
+  CanaryRun: {
+    type: "object",
+    description: "One live canary pact, as `pactwright canary` reports it.",
+    required: ["ok", "durationMs", "startedAt"],
+    properties: {
+      ok: { type: "boolean", description: "True only when the receipt verified and the verifier signed an ALLOW." },
+      failedAt: { type: ["string", "null"], enum: ["offer", "buy", "receipt", "evidence", "verdict", "sweep", null] },
+      error: { type: ["string", "null"], description: "Why that step failed; stored up to 300 characters." },
+      pactId: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{64}$" },
+      paymentTx: { type: ["string", "null"], pattern: "^[0-9a-fA-F]{64}$" },
+      verdict: { type: ["string", "null"], enum: ["ALLOW", "DENY", null] },
+      envelopeRef: { type: ["string", "null"], description: "The verifier's envelope reference; its sha256 is kept." },
+      swept: { type: ["boolean", "null"], description: "Whether the test USDC went back to the buyer." },
+      durationMs: { type: "integer", minimum: 0 },
+      startedAt: { type: "string", format: "date-time" },
+    },
+  },
+  CanaryRecorded: {
+    type: "object",
+    required: ["recorded", "ok"],
+    properties: { recorded: { type: "boolean", enum: [true] }, ok: { type: "boolean" } },
+  },
+  InvalidCanaryRun: {
+    type: "object",
+    required: ["error", "problems"],
+    properties: { error: { type: "string", enum: ["invalid_run"] }, problems: { type: "array", items: { type: "string" } } },
+  },
   KeeperRun: {
     type: "object",
     description: "What one keeper pass did.",
@@ -559,6 +586,23 @@ const paths: Record<string, Record<string, Operation>> = {
         "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
         "500": { description: "The pass ran but part of it failed; `report` says which part, so the scheduler's run goes red.", content: json({ $ref: "#/components/schemas/KeeperRun" }) },
         "503": { description: "`CRON_SECRET` is not configured, or the chain could not be reached to start.", content: json({ $ref: "#/components/schemas/Error" }) },
+      },
+    },
+  },
+  "/api/ops/canary": {
+    post: {
+      operationId: "recordCanaryRun",
+      tags: ["Internal"],
+      summary: "Record one live canary pact for the status page",
+      "x-internal": true,
+      description:
+        "Internal: `pactwright canary` posts each run here with the `CRON_SECRET` bearer token. Studio keeps the run for `/status` and records its pass or failure as the `canary` signal. Fails closed when `CRON_SECRET` is unset.",
+      requestBody: { required: true, content: json({ $ref: "#/components/schemas/CanaryRun" }) },
+      responses: {
+        "201": { description: "Recorded.", content: json({ $ref: "#/components/schemas/CanaryRecorded" }) },
+        "400": { description: "The run is malformed or contradicts itself; `problems` lists each.", content: json({ $ref: "#/components/schemas/InvalidCanaryRun" }) },
+        "401": { description: "Wrong secret.", content: json({ $ref: "#/components/schemas/Error" }) },
+        "503": { description: "`CRON_SECRET` is not configured, or the database did not answer.", content: json({ $ref: "#/components/schemas/Error" }) },
       },
     },
   },

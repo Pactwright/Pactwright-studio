@@ -8,6 +8,7 @@ import { formatStamp } from "@/app/pacts/list";
 import { approxDuration } from "@/lib/release";
 import { percent } from "@/lib/stats";
 import { readStatus, type SignalStatus, type StatusView } from "@/lib/status";
+import { readLastCanary, type LastCanary } from "@/lib/canary";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,11 @@ export const metadata = { title: "Status — Pactwright Studio" };
 export default async function StatusPage() {
   const now = new Date();
   const view = await readStatus(now);
+  // `undefined`: the table could not be read; `null`: no run recorded yet. Neither hides the checks above.
+  const canary = await readLastCanary().catch((err: unknown) => {
+    console.error("status page: canary runs unreadable:", err instanceof Error ? err.message : err);
+    return undefined;
+  });
 
   return (
     <main className="shell">
@@ -26,6 +32,7 @@ export default async function StatusPage() {
           depend on any of this: money in a pact moves by the contract&apos;s rules whether Studio is up or not.
         </p>
         <Body view={view} now={now} />
+        <LastPurchase canary={canary} now={now} />
       </article>
     </main>
   );
@@ -123,5 +130,75 @@ function Signal({ signal, now }: { signal: SignalStatus; now: Date }) {
           : `${signal.passed} of ${signal.runs} checks passed${rate == null ? "" : ` (${rate}%)`}.`}
       </p>
     </li>
+  );
+}
+
+const STAGE_WORDS: Record<string, string> = {
+  offer: "reading the seller's terms",
+  buy: "paying",
+  receipt: "checking the delivery receipt",
+  evidence: "publishing the delivered bytes",
+  verdict: "getting a verdict",
+  sweep: "returning the test money",
+};
+
+function LastPurchase({ canary, now }: { canary: LastCanary | null | undefined; now: Date }) {
+  const verifier = process.env.VERIFIER_URL?.trim().replace(/\/+$/, "");
+  return (
+    <section aria-labelledby="canary-title" className="doc-section" data-testid="canary">
+      <h2 id="canary-title">Last live purchase</h2>
+      {canary === undefined ? (
+        <p className="empty-note" role="alert" data-testid="canary-unavailable">
+          The record of live purchases can&apos;t be read right now.
+        </p>
+      ) : canary === null ? (
+        <p className="empty-note" data-testid="canary-empty">
+          No live purchase has been recorded yet. Every six hours a scheduled job buys from the demo seller on testnet and
+          records what happened here.
+        </p>
+      ) : (
+        <div className="status-row" data-healthy={canary.ok} data-testid={canary.ok ? "canary-ok" : "canary-failed"}>
+          <div className="status-row-head">
+            <span className="stamp stamp--small" data-ink={canary.ok ? "teal" : "red"}>
+              {canary.ok ? "Completed" : "Failed"}
+            </span>
+            <strong>{approxDuration((now.getTime() - canary.recordedAt.getTime()) / 1000)} ago, at {formatStamp(canary.recordedAt)}</strong>
+          </div>
+          <p className="status-meaning">
+            {canary.ok
+              ? "A real testnet purchase was paid, delivered with a signed receipt, and judged ALLOW by the verifier."
+              : `It stopped while ${STAGE_WORDS[canary.failedAt ?? ""] ?? "running"}${canary.error ? `: ${canary.error}` : "."}${
+                  canary.lastPassAt ? ` The last complete purchase was at ${formatStamp(canary.lastPassAt)}.` : " No purchase has completed yet."
+                }`}
+          </p>
+          <dl className="status-meaning">
+            {canary.pactId ? (
+              <>
+                <dt>Pact</dt>
+                <dd><code>{canary.pactId}</code></dd>
+              </>
+            ) : null}
+            {canary.paymentTx ? (
+              <>
+                <dt>Payment</dt>
+                <dd><a href={`https://stellar.expert/explorer/testnet/tx/${canary.paymentTx}`}>{canary.paymentTx.slice(0, 12)}…</a></dd>
+              </>
+            ) : null}
+            {canary.envelopeSha256 ? (
+              <>
+                <dt>Signed verdict</dt>
+                <dd>
+                  {verifier ? (
+                    <a href={`${verifier}/v1/envelopes/${canary.envelopeSha256}`}>{canary.verdict ?? "envelope"} · {canary.envelopeSha256.slice(0, 12)}…</a>
+                  ) : (
+                    <code>{canary.envelopeSha256}</code>
+                  )}
+                </dd>
+              </>
+            ) : null}
+          </dl>
+        </div>
+      )}
+    </section>
   );
 }
