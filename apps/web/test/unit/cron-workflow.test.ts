@@ -88,3 +88,15 @@ describe("S-31 webhooks go out after every sync, under their own lock", () => {
     expect(Number(/^ {4}timeout-minutes:\s*(\d+)/m.exec(body)![1])).toBeLessThan(5);
   });
 });
+
+describe("ADR-026 exact-refund pacts are indexed after every sync, under their own lock", () => {
+  it("has its own job and group, runs after sync even when it failed, stays inside the tick, and does not retry", () => {
+    const body = jobBody("exact-pacts");
+    expect(body).toContain("group: studio-cron-exact-pacts");
+    expect(body).toContain("needs: sync");
+    expect(body).toContain("always()");
+    expect(body).toContain("/api/exact-pacts");
+    expect(body).not.toContain("--retry");
+    expect(Number(/^ {4}timeout-minutes:\s*(\d+)/m.exec(body)![1])).toBeLessThan(5);
+  });
+});

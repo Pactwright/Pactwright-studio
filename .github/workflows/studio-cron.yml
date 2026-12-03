@@ -124,3 +124,27 @@ jobs:
       - name: Queue and deliver webhooks
         run: |
           curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/webhooks/deliver"
+
+  # Exact-refund pacts (ADR-026): after every sync, read the facilitator's record and store what checks
+  # out. Own lock; `always()` so a failed sync does not stop it; no retry (a skipped record stays skipped,
+  # an unreachable source is retried by the next tick from the same cursor).
+  exact-pacts:
+    needs: sync
+    if: always() && github.event_name != 'workflow_dispatch'
+    concurrency:
+      group: studio-cron-exact-pacts
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      STUDIO_URL: ${{ secrets.STUDIO_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Check configuration
+        run: |
+          test -n "$STUDIO_URL" || { echo "::error::STUDIO_URL secret is not set"; exit 1; }
+          test -n "$CRON_SECRET" || { echo "::error::CRON_SECRET secret is not set"; exit 1; }
+
+      - name: Index exact-refund pacts
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/exact-pacts"
