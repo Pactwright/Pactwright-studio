@@ -12,6 +12,10 @@ updates:
       # The types follow the runtime, Node 24 (`engines`, `.nvmrc`); move them when the runtime moves.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # stellar-sdk 17 changes byte types, auth signing and the XDR API; it moves as one migration
+      # with Kit (Pactwright-Kit#202).
+      - dependency-name: "@stellar/stellar-sdk"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
