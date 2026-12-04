@@ -1,7 +1,7 @@
 # ADR-021: Studio shows each pact's deadlines and lets anyone free money the contract says is free
 
-- **Status:** Proposed (2026-11-30). Core review needed before deploy: it gives Studio its first
-  public route that sends a transaction.
+- **Status:** Accepted (2026-12-04, core review). Proposed 2026-11-30. First sponsored `release` on
+  testnet: tx [`76acf1d0…0694`](https://stellar.expert/explorer/testnet/tx/76acf1d0ea27fe209fb0816a77e7c701cc649a75a7a5b3c232a421f476e00694).
 - **Governs:** `apps/web/lib/release.ts`, `lib/release-chain.ts`, `lib/throttle.ts`,
   `app/api/pacts/[id]/release/route.ts`, `app/release/`, `components/ReleaseClock.tsx` ·
   ARCHITECTURE §4 (release rules), §6.6, §8.5 · PRD G3, G6
