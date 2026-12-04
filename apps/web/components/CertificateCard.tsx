@@ -148,15 +148,9 @@ export function CertificateCard({ initialCertificate }: { initialCertificate?: C
   const [loadedFrom, setLoadedFrom] = useState<{ name: string; bytes: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [inspections, setInspections] = useState(0);
-  const [verification, setVerification] = useState<CertificateVerification | null>(null);
-  const [checkError, setCheckError] = useState<string | null>(null);
-  const [onChainStatus, setOnChainStatus] = useState<"idle" | "checking" | "verified" | "failed">(() =>
-    initialCertificate?.onChainVerified !== undefined
-      ? initialCertificate.onChainVerified
-        ? "verified"
-        : "failed"
-      : "idle"
-  );
+  // Each check result remembers the certificate it was for, so a newer certificate never shows an older result.
+  const [offline, setOffline] = useState<{ for: CertificateData; verification: CertificateVerification | null; error: string | null } | null>(null);
+  const [onChain, setOnChain] = useState<{ for: CertificateData; verified: boolean } | null>(null);
 
   const inspect = (text: string) => {
     const { certificate: parsed, error: reason } = parseCertificate(text);
@@ -193,43 +187,44 @@ export function CertificateCard({ initialCertificate }: { initialCertificate?: C
   };
 
   const anchored = certificate?.status === "anchored";
+  const offlineResult = offline && offline.for === certificate ? offline : null;
+  const verification = offlineResult?.verification ?? null;
+  const checkError = offlineResult?.error ?? null;
   const isOfflineVerified = verification?.offlineVerified ?? false;
   const leafMismatch = verification?.leafMismatch ?? false;
   const recomputedLeaf = verification?.recomputedLeaf ?? null;
   const isChecking = certificate !== null && verification === null && checkError === null;
 
+  const needsChainCheck =
+    certificate !== null && certificate.status === "anchored" && certificate.batchId != null && Boolean(certificate.proof);
+  const onChainStatus: "idle" | "checking" | "verified" | "failed" = !needsChainCheck
+    ? "idle"
+    : certificate.onChainVerified !== undefined
+      ? certificate.onChainVerified
+        ? "verified"
+        : "failed"
+      : onChain && onChain.for === certificate
+        ? onChain.verified
+          ? "verified"
+          : "failed"
+        : "checking";
+
   // The offline check runs here, in the browser, on whatever certificate is showing.
   useEffect(() => {
-    if (!certificate) {
-      setVerification(null);
-      setCheckError(null);
-      return;
-    }
+    if (!certificate) return;
     let cancelled = false;
-    setVerification(null);
-    setCheckError(null);
     void verifyOffline(certificate).then((result) => {
-      if (cancelled) return;
-      if (result.error) setCheckError(result.error);
-      else setVerification(result.verification);
+      if (!cancelled) setOffline({ for: certificate, verification: result.verification, error: result.error });
     });
     return () => {
       cancelled = true;
     };
   }, [certificate]);
 
-  // On-chain verification query when certificate is anchored
+  // On-chain verification query when certificate is anchored and the server has not already answered it.
   useEffect(() => {
-    if (!certificate || certificate.status !== "anchored" || certificate.batchId == null || !certificate.proof) {
-      setOnChainStatus("idle");
-      return;
-    }
-    if (certificate.onChainVerified !== undefined) {
-      setOnChainStatus(certificate.onChainVerified ? "verified" : "failed");
-      return;
-    }
+    if (!certificate || !needsChainCheck || certificate.onChainVerified !== undefined) return;
     let cancelled = false;
-    setOnChainStatus("checking");
     fetch("/api/certificates/verify", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -242,19 +237,15 @@ export function CertificateCard({ initialCertificate }: { initialCertificate?: C
     })
       .then((res) => (res.ok ? res.json() : { verified: false }))
       .then((data: { verified?: boolean }) => {
-        if (!cancelled) {
-          setOnChainStatus(data.verified ? "verified" : "failed");
-        }
+        if (!cancelled) setOnChain({ for: certificate, verified: Boolean(data.verified) });
       })
       .catch(() => {
-        if (!cancelled) {
-          setOnChainStatus("failed");
-        }
+        if (!cancelled) setOnChain({ for: certificate, verified: false });
       });
     return () => {
       cancelled = true;
     };
-  }, [certificate]);
+  }, [certificate, needsChainCheck]);
 
   const isValidOverall = isOfflineVerified && !leafMismatch;
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vitest";
 import { txUrl, accountUrl, contractUrl, getNetwork } from "../../lib/explorer";
 
 describe("explorer urls", () => {

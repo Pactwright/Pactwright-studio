@@ -3,7 +3,6 @@
  * summed exactly, a rate never appears below the minimum sample, and "empty", "unreadable" and "too little
  * data" are three different answers on every surface.
  */
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

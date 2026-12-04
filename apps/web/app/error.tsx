@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 
 export default function ErrorBoundary({
@@ -38,8 +39,8 @@ export default function ErrorBoundary({
         </p>
         <nav aria-label="Other views">
           <p className="prose">
-            <a href="/">Look up a pact by ID</a> · <a href="/pacts">Browse the ledger</a> ·{" "}
-            <a href="/verify">Verify a certificate</a>
+            <Link href="/">Look up a pact by ID</Link> · <Link href="/pacts">Browse the ledger</Link> ·{" "}
+            <Link href="/verify">Verify a certificate</Link>
           </p>
         </nav>
       </article>

@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- ESLint (Next's core-web-vitals and TypeScript rules) runs in CI as `pnpm lint`; internal links use `next/link`, and the nav drawer and certificate checks no longer reset state inside effects (XC-19).
+- `SECURITY.md` no longer names an email address that does not exist; report through the private advisory form.
 - Seller doctor at `/doctor`: checks a seller's paid route the way a buyer's agent would and says what to fix, fetching only public https addresses (S-27).
 - Keepers at `/api/keeper`, hourly in `studio-cron`: the `pact` contract's TTL is extended before it archives, and escrow that is due is released without anyone pressing the button (S-28, S-29, ADR-024).
 - Public status page at `/status` from the recorded probe history, and buyer statements at `/statement/<address>` as CSV or JSON (S-25, S-26).

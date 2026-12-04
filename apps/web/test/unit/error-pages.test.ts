@@ -32,6 +32,7 @@ vi.mock("react", async (importOriginal) => {
 
 import ErrorBoundary from "@/app/error";
 import NotFound from "@/app/not-found";
+import Link from "next/link";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ERROR_SRC = readFileSync(join(HERE, "../../app/error.tsx"), "utf8");
@@ -54,7 +55,7 @@ function elements(node: ReactNode): El[] {
   const visit = (n: ReactNode) => {
     if (Array.isArray(n)) return n.forEach(visit);
     if (!isElement(n)) return;
-    if (typeof n.type === "string") out.push(n);
+    if (typeof n.type === "string" || n.type === Link) out.push(n);
     visit(n.props.children);
   };
   visit(node);
@@ -86,7 +87,8 @@ function allStrings(node: ReactNode): string {
 
 function links(node: ReactNode) {
   return elements(node)
-    .filter((el) => el.type === "a")
+    // A plain <a>, or Next's <Link>, which renders one.
+    .filter((el) => el.type === "a" || el.type === Link)
     .map((el) => ({ href: String(el.props.href ?? ""), label: textOf(el) }));
 }
 

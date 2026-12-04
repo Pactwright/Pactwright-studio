@@ -11,7 +11,7 @@ vi.mock("@/lib/chain", () => ({ readContract: vi.fn(), invoke: vi.fn(), chainCon
 import { db } from "@/lib/db";
 import { readContract, invoke, type ChainConfig } from "@/lib/chain";
 import { Keypair } from "@stellar/stellar-sdk";
-import { buildMerkleTree, buildBatch } from "../../lib/anchorer/batch";
+import { buildMerkleTree } from "../../lib/anchorer/batch";
 import { reconcile } from "../../lib/anchorer/reconcile";
 import { anchor, getAnchorVerificationRecord, resetAnchorVerificationRecord } from "../../lib/anchorer";
 import { verifyReceipt } from "../../lib/verify";

@@ -10,6 +10,7 @@
     "build": "pnpm --filter web build",
     "test": "pnpm --filter web test",
     "typecheck": "pnpm --filter web typecheck",
+    "lint": "pnpm --filter web lint",
     "db:migrate": "node migrations/migrate.mjs",
     "db:seed": "node migrations/seed.mjs",
     "stack:up": "bash dev/stack/up.sh",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 /**
  * `/try` — open a real pact from the browser, with Studio's demo account as the buyer. ADR-023.
  *
@@ -33,12 +34,12 @@ export default async function TryPage() {
         {config.kind === "off" ? (
           <p className="empty-note" data-testid="try-off">
             The playground isn&apos;t set up on this Studio: it needs a funded demo account, and none is configured. You
-            can still see how a pact settles in the <a href="/#simulator">simulator</a>, or browse real ones in the{" "}
-            <a href="/pacts">ledger</a>.
+            can still see how a pact settles in the <Link href="/#simulator">simulator</Link>, or browse real ones in the{" "}
+            <Link href="/pacts">ledger</Link>.
           </p>
         ) : config.kind === "refused" ? (
           <p className="empty-note" role="alert" data-testid="try-refused">
-            {config.reason} The <a href="/#simulator">simulator</a> works without it.
+            {config.reason} The <Link href="/#simulator">simulator</Link> works without it.
           </p>
         ) : (
           <Ready status={status!} />

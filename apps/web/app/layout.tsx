@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { JetBrains_Mono, Manrope, Unbounded } from "next/font/google";
 import { Seal } from "@/components/Seal";
@@ -36,10 +37,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable}`}>
       <body>
         <header className="site-head">
-          <a className="brand" href="/">
+          <Link className="brand" href="/">
             <Seal size={36} label="" />
             Pactwright Studio
-          </a>
+          </Link>
           <SiteNav />
         </header>
         {children}

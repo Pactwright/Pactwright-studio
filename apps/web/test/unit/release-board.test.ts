@@ -2,7 +2,6 @@
  * ADR-021: `/release`. An empty board, an unreadable database and an unreadable chain are three different
  * things to tell a visitor, and none of them may look like the others.
  */
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

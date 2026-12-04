@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { PactState } from "@/lib/types";
-import { StateBadge } from "./StateBadge";
 
 type ScenarioKey = "full" | "partial" | "denied" | "timeout";
 

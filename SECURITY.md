@@ -7,7 +7,6 @@ Pactwright Studio provides explorer and Merkle proof verification for Pactwright
 - **Do not** open a public issue for a vulnerability.
 - Report vulnerabilities privately through GitHub's Security Advisories:
   <https://github.com/Pactwright/Pactwright-studio/security/advisories/new>
-- If you cannot use GitHub Security Advisories, contact the core team directly at `security@pactwright.org`.
 - Include in your report:
   - Affected components (web explorer, indexer, anchorer, or API routes).
   - Step-by-step reproduction instructions.
