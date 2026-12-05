@@ -15,14 +15,24 @@ export function conditionHashOf(condition: unknown): string {
 }
 
 /**
- * The pact id: sha256(xdr(buyer) ‖ xdr(seller) ‖ nonce_u64_be ‖ condition_hash), hex. ADR-026.
- * Pinned to the contracts' `pact_id.json` vectors.
+ * The pact id: sha256(xdr(contract) ‖ xdr(buyer) ‖ xdr(seller) ‖ nonce_u64_be ‖ condition_hash), hex.
+ * `contract` is the `pact` contract for escrow and the USDC SAC for exact-refund, so an id is valid on
+ * one deployment of one network only (ADR-027, audit finding H-02). Pinned to the contracts'
+ * `pact_id.json` vectors.
  */
-export function pactIdOf(buyer: string, seller: string, nonce: bigint, conditionHash: string): string {
+export function pactIdOf(contract: string, buyer: string, seller: string, nonce: bigint, conditionHash: string): string {
   if (nonce < 0n || nonce > 0xffff_ffff_ffff_ffffn) throw new Error("nonce is not a u64");
   const n = Buffer.alloc(8);
   n.writeBigUInt64BE(nonce, 0);
   return createHash("sha256")
-    .update(Buffer.concat([new Address(buyer).toScVal().toXDR(), new Address(seller).toScVal().toXDR(), n, Buffer.from(conditionHash, "hex")]))
+    .update(
+      Buffer.concat([
+        new Address(contract).toScVal().toXDR(),
+        new Address(buyer).toScVal().toXDR(),
+        new Address(seller).toScVal().toXDR(),
+        n,
+        Buffer.from(conditionHash, "hex"),
+      ]),
+    )
     .digest("hex");
 }

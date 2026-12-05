@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- Exact-refund pact ids are recomputed with the contract binding from ADR-027 (audit H-02): `pactIdOf` takes the contract first, and Studio derives the USDC SAC from its trusted issuer and refuses records naming another token.
 - ESLint (Next's core-web-vitals and TypeScript rules) runs in CI as `pnpm lint`; internal links use `next/link`, and the nav drawer and certificate checks no longer reset state inside effects (XC-19).
 - `SECURITY.md` no longer names an email address that does not exist; report through the private advisory form.
 - Seller doctor at `/doctor`: checks a seller's paid route the way a buyer's agent would and says what to fix, fetching only public https addresses (S-27).

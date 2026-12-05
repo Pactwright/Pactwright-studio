@@ -14,16 +14,18 @@ const ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const condition = { kind: "json.schema", schema: { type: "object" } };
 const condHash = conditionHashOf(condition);
 const TX = "ef".repeat(32);
+const USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+const OPTS = { network: "stellar:testnet", usdcIssuer: ISSUER } as const;
 
 function item(cursor: number, over: Partial<FacilitatorPact> = {}, terms: Record<string, unknown> = {}): FacilitatorPact {
   const nonce = String(cursor);
   return {
     cursor,
-    pactId: pactIdOf(BUYER, SELLER, BigInt(nonce), condHash),
+    pactId: pactIdOf(USDC_SAC, BUYER, SELLER, BigInt(nonce), condHash),
     network: "stellar:testnet",
     payer: BUYER,
     payTo: SELLER,
-    asset: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    asset: USDC_SAC,
     amount: "100000",
     txHash: TX,
     pactwright: { mode: "exact-refund", condition, nonce, conditionHash: condHash, resourceUrl: "https://shop.test/fortune", ...terms },
@@ -34,7 +36,7 @@ const goodFacts: TransferFacts = { successful: true, ledger: 123, transfers: [{ 
 
 describe("checks without the network", () => {
   it("accepts a pact whose id Studio recomputes", () => {
-    const r = checkTerms(item(7), { network: "stellar:testnet" });
+    const r = checkTerms(item(7), OPTS);
     expect(r).toMatchObject({ ok: true, pact: { buyer: BUYER, seller: SELLER, cap: "0.0100000", resourceUrl: "https://shop.test/fortune" } });
   });
 
@@ -43,11 +45,13 @@ describe("checks without the network", () => {
     ["an escrow pact", item(1, {}, { mode: "escrow" }), /not an exact-refund/],
     ["no payer", item(1, { payer: null }), /no payer/],
     ["an id the seller made up", item(1, { pactId: "ab".repeat(32) }), /not derived/],
+    ["an id bound to another contract (ADR-027, audit H-02)", item(1, { pactId: pactIdOf("CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U", BUYER, SELLER, 1n, condHash) }), /not derived/],
+    ["a token that is not this network's USDC", item(1, { asset: "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U" }), /not this network's USDC/],
     ["a condition that does not hash to the stated hash", item(1, {}, { conditionHash: "00".repeat(32) }), /does not hash/],
     ["a nonce that is not a number", item(1, {}, { nonce: "x" }), /no nonce/],
     ["a zero amount", item(1, { amount: "0" }), /positive/],
   ])("refuses %s", (_name, it_, reason) => {
-    const r = checkTerms(it_, { network: "stellar:testnet" });
+    const r = checkTerms(it_, OPTS);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.reason).toMatch(reason);
   });
@@ -59,7 +63,7 @@ describe("checks without the network", () => {
 });
 
 describe("the transfer on-chain", () => {
-  const pact = (checkTerms(item(7), { network: "stellar:testnet" }) as { pact: Parameters<typeof transferMatches>[1] }).pact;
+  const pact = (checkTerms(item(7), OPTS) as { pact: Parameters<typeof transferMatches>[1] }).pact;
   it("must move exactly the cap in USDC from the buyer to the seller, in a successful transaction", () => {
     expect(transferMatches(goodFacts, pact, ISSUER)).toBeNull();
     expect(transferMatches({ ...goodFacts, successful: false }, pact, ISSUER)).toMatch(/failed/);

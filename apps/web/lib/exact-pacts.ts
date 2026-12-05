@@ -7,7 +7,7 @@
  * successful USDC transfer of exactly that amount from the payer to the payee. A record that fails a check
  * is skipped and reported; a source that cannot be reached stops the pass where it is, so nothing is lost.
  */
-import { StrKey } from "@stellar/stellar-sdk";
+import { Asset, Networks, StrKey } from "@stellar/stellar-sdk";
 import { db } from "@/lib/db";
 import { conditionHashOf, pactIdOf } from "@/lib/pact-id";
 
@@ -67,8 +67,15 @@ export function stroopsToDecimal(stroops: string): string {
   return `${whole}.${frac}`;
 }
 
+const PASSPHRASES = { "stellar:testnet": Networks.TESTNET, "stellar:pubnet": Networks.PUBLIC } as const;
+
+/** The USDC SAC for this issuer on this network: the contract an exact-refund pact id commits to (ADR-027). */
+export function usdcSacOf(network: ExactPactDeps["network"], usdcIssuer: string): string {
+  return new Asset("USDC", usdcIssuer).contractId(PASSPHRASES[network]);
+}
+
 /** The checks that need no network. Returns the pact without its ledger, or why it is refused. Pure. */
-export function checkTerms(item: FacilitatorPact, deps: Pick<ExactPactDeps, "network">): { ok: true; pact: Omit<CheckedPact, "ledger"> } | { ok: false; reason: string } {
+export function checkTerms(item: FacilitatorPact, deps: Pick<ExactPactDeps, "network" | "usdcIssuer">): { ok: true; pact: Omit<CheckedPact, "ledger"> } | { ok: false; reason: string } {
   const t = item.pactwright ?? {};
   if (item.network !== deps.network) return { ok: false, reason: `settled on ${item.network}, not ${deps.network}` };
   if (t.mode !== "exact-refund") return { ok: false, reason: "not an exact-refund pact" };
@@ -79,6 +86,9 @@ export function checkTerms(item: FacilitatorPact, deps: Pick<ExactPactDeps, "net
   if (typeof t.condition !== "object" || t.condition === null || Array.isArray(t.condition)) return { ok: false, reason: "no condition" };
   if (!/^\d{1,30}$/.test(item.amount) || BigInt(item.amount) <= 0n) return { ok: false, reason: "the amount is not a positive whole number of stroops" };
   if (!HEX64.test(item.txHash.toLowerCase())) return { ok: false, reason: "no transaction hash" };
+  // The id commits to the token contract; Studio derives it from the issuer it trusts, not from the record.
+  const usdcSac = usdcSacOf(deps.network, deps.usdcIssuer);
+  if (item.asset !== usdcSac) return { ok: false, reason: "the payment token is not this network's USDC" };
 
   const condition = t.condition as Record<string, unknown>;
   const conditionHash = conditionHashOf(condition);
@@ -92,8 +102,8 @@ export function checkTerms(item: FacilitatorPact, deps: Pick<ExactPactDeps, "net
   } catch {
     return { ok: false, reason: "the nonce is not a u64" };
   }
-  const derived = pactIdOf(item.payer, item.payTo, nonce, conditionHash);
-  if (derived !== item.pactId.toLowerCase()) return { ok: false, reason: "the pact id is not derived from payer, payee, nonce and condition" };
+  const derived = pactIdOf(usdcSac, item.payer, item.payTo, nonce, conditionHash);
+  if (derived !== item.pactId.toLowerCase()) return { ok: false, reason: "the pact id is not derived from the token, payer, payee, nonce and condition" };
 
   const resourceUrl = typeof t.resourceUrl === "string" && t.resourceUrl.length <= 2048 ? t.resourceUrl : "";
   return {

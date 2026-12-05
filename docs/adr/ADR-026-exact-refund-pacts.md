@@ -40,6 +40,11 @@ Three parties see an M0 payment, and each knows part of it:
 4. The pass is its own cron route (`GET /api/exact-pacts`, behind `CRON_SECRET`), called after each sync, with
    its own cursor. A source it cannot read stops the pass where it is; a record that fails a check is skipped.
 
+**Amended by ADR-027 (2026-12-05):** the pact id also commits to a contract address, the USDC SAC for an
+exact-refund pact. Studio derives that SAC from the USDC issuer and network it already trusts
+(`usdcSacOf` in `lib/exact-pacts.ts`), refuses a record whose `asset` is anything else, and passes it as
+`pactIdOf`'s first argument.
+
 ## Consequences
 
 - M0 pacts appear in Studio, on seller and buyer pages, in statements, feeds and webhooks, from the first
