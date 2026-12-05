@@ -16,9 +16,9 @@ const fixture = (name: string, sha: string) => {
 };
 
 describe("pact id and condition hash match the contracts' vectors", () => {
-  it.each(fixture("pact_id.json", "50d63f8728f96461b7a62e3c5ea0b65f562f945881c73db9f73024890e599159").cases)("pact id: $name", (c) => {
-    const i = c.input as { buyer: string; seller: string; nonce: string; condition_hash: string };
-    expect(pactIdOf(i.buyer, i.seller, BigInt(i.nonce), i.condition_hash)).toBe(c.output);
+  it.each(fixture("pact_id.json", "7277d8000bf2d8f318dbdd2e05d0d368ebb1de6bfadcffb3fb3f1d43c65701f7").cases)("pact id: $name", (c) => {
+    const i = c.input as { contract: string; buyer: string; seller: string; nonce: string; condition_hash: string };
+    expect(pactIdOf(i.contract, i.buyer, i.seller, BigInt(i.nonce), i.condition_hash)).toBe(c.output);
   });
 
   it.each(fixture("condition_hash.json", "6661bae9d9d5a29724ffba4e16920cb8e8c8aba37f7299045f02079d4e72e67f").cases)("condition hash: $name", (c) => {
@@ -26,6 +26,6 @@ describe("pact id and condition hash match the contracts' vectors", () => {
   });
 
   it("refuses a nonce outside u64", () => {
-    expect(() => pactIdOf("GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR", "GCATS5YOVB6ROX2WUNKGNQ2MP3GMXDMKSG2O4N5CLX3A6W4PZGZZI55U", -1n, "11".repeat(32))).toThrow(/u64/);
+    expect(() => pactIdOf("CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR", "GCATS5YOVB6ROX2WUNKGNQ2MP3GMXDMKSG2O4N5CLX3A6W4PZGZZI55U", -1n, "11".repeat(32))).toThrow(/u64/);
   });
 });

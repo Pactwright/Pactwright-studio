@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-05 |
 | Progress | **49 / 53 tasks (92%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
@@ -103,6 +103,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-05 | `fix/h02-pact-id-contract` | P8-03 (contracts; no Studio row) | Studio side of audit finding H-02, following contracts#126 and Kit#207 (**ADR-027**). `pactIdOf(contract, buyer, seller, nonce, conditionHash)` commits to a contract address. For exact-refund pacts (ADR-026) that address is the USDC SAC, which Studio derives itself from the USDC issuer and network it already trusts (`usdcSacOf`), never from the facilitator's record. A record whose `asset` is not that SAC is refused, and so is a record whose id was derived under another contract. `test/fixtures/pact_id.json` is re-copied from the contracts PR, with its pinned sha256 updated. ADR-026 has an amendment note. 748 tests pass. Progress unchanged, 49/53. |
 | 2026-12-04 | `docs/s19-done` | S-19 → `[x]` | ADR-021 accepted (core review). Studio redeployed to the hosted testnet for the first time since 2026-11-08, with `FACILITATOR_API_KEY` set and the facilitator's API keys rotated. `POST /api/pacts/a81d85e8…2027/release` simulated the call, forwarded it to the facilitator's `/pact/submit`, and the sponsor paid: tx 76acf1d0ea27fe209fb0816a77e7c701cc649a75a7a5b3c232a421f476e00694 succeeded at ledger 6,069,648 and credited 1.0000000 USDC to buyer `GALU…JTVP`, 36 days after the settle deadline. README rows for the release board and keepers updated (both now deployed). Phase 5 27 → 28, total 48/53 → 49/53. |
 | 2026-12-04 | `chore/dependabot-ignore-sdk17` | XC-05 (status unchanged) | `@stellar/stellar-sdk` 17 moves as one migration with Kit and the facilitator (Pactwright-Kit#202: `Uint8Array` byte types, CAP-71 auth, rebuilt XDR API). `.github/dependabot.yml` now skips its majors until then; #100 closed in favour of that issue. |
 | 2026-12-04 | `chore/dependabot-groups` | XC-05 (status unchanged) | Dependabot opened a PR per dependency, each failing `roadmap-check`, and bumped `codeql-action`'s `analyze` without `init`, so `Analyze` failed (fixed in #145). `.github/dependabot.yml` now groups npm minor and patch updates into one weekly PR and all GitHub Actions into one; majors still come alone. `@types/node` majors are ignored: the types follow the runtime, Node 24 (`engines`, `.nvmrc`). `CONTRIBUTING.md` describes the grouping and allows several Dependabot PRs to be merged through one maintainer branch with one Update log line. |
