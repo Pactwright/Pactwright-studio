@@ -5,7 +5,7 @@
 export type Mode = "exact-refund" | "escrow";
 export type PactState = "funded" | "paid" | "allowed" | "denied" | "settled" | "released" | "refunded";
 export type Transition = "paid" | "settled" | "released" | "refunded";
-export type Stage = "opened" | "paid" | "verdict" | "settled" | "meter_closed" | "released" | "refunded";
+export type Stage = "opened" | "paid" | "verdict" | "settled" | "meter_closed" | "released" | "refunded" | "refund_claimed";
 
 export interface PactRow {
   pact_id: string;

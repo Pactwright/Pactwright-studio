@@ -29,7 +29,7 @@
 - **One attestation per pact.** A second `record_verdict` must fail.
 - **Two deadlines:** `verdict_deadline` (record_verdict), `settle_deadline` (settle / close_meter). Never one expiry for both.
 - `release` (permissionless) when: Denied · or silence=Refund ∧ Funded ∧ past verdict deadline · or (Funded ∨ Allowed) ∧ past settle deadline.
-- `open` rejects `cap ≤ 0`, buyer = seller, bad deadlines, reused `pact_id`. Only `config.token` (USDC).
+- `open` rejects `cap ≤ 0`, buyer = seller, bad deadlines, reused `pact_id`, and an `OpenParams.verifier` other than the configured key (ADR-029). Only `config.token` (USDC).
 - TTL at `open` covers `settle_deadline + GRACE`.
 - **Buyer submits evidence.** The seller signs a delivery receipt over the exact body.
 - `panic_with_error!` only; no unbounded instance storage; every entrypoint has a `#[budget_*]` test; cost-lint must pass.
@@ -44,7 +44,7 @@
 - Merkle: sorted-pair SHA-256 (= Accensa `ReceiptAnchor` / `verifyReceipt()`).
 
 ## 6. `pact` contract [§4]
-- Entrypoints: `__constructor`, `set_verifier`, `open(OpenParams)`, `record_verdict`, `settle` (seller), `close_meter` (seller), `release`, `get_pact`, `get_config`, `extend_pact_ttl`.
+- Entrypoints: `__constructor`, `set_verifier`, `open(OpenParams)`, `record_verdict`, `settle` (seller), `close_meter` (seller), `release`, `claim_refund` (ADR-028), `get_refund_owed`, `get_pact`, `get_config`, `extend_pact_ttl`. A buyer refund that can't be pushed during `settle` / `close_meter` is held for `claim_refund`; the seller is always paid.
 - States: `Funded → Allowed | Denied → Settled | Released`; metered: `Funded → Settled | Released`.
 - Types: `OpenParams`, `Pact`, `VerdictAttestation` (with `amount` for partial delivery), `UsageVoucher`, `Metering{None | Units(MeterTerms{unit_price, meter_key})}`, `Silence{Refund, Pay}`, `Config{admin, token, verifier, max_pact_ledgers}`.
 - Events `("pact", opened|verdict|settled|meter_closed|released|verifier_set)`.

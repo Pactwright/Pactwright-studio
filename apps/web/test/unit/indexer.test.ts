@@ -59,6 +59,13 @@ describe("pact event decoding", () => {
     });
   });
 
+  it("records a claimed refund without changing state or amounts (ADR-028)", () => {
+    const ev = decodePactEvent(raw(["pact", "refund_claimed"], { pact_id: pactId, to_buyer: 5_000_000n }));
+    expect(ev).toMatchObject({ stage: "refund_claimed" });
+    expect(ev?.pactState).toBeUndefined();
+    expect(ev?.toBuyer).toBeUndefined();
+  });
+
   it("ignores other contracts' topics and unknown events", () => {
     expect(decodePactEvent(raw(["transfer", "x"], {}))).toBeNull();
     expect(decodePactEvent(raw(["pact", "verifier_set"], { key: Buffer.alloc(32) }))).toBeNull();

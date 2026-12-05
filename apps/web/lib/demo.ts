@@ -77,6 +77,17 @@ export async function demoStatus(config: Extract<DemoConfig, { kind: "ready" }>)
   return { buyer, seller: config.seller, balanceStroops: balance, affordable: balance == null ? null : Number(balance / DEMO_CAP_STROOPS) };
 }
 
+/**
+ * The pact contract's configured verifier. The demo buyer is Studio itself on testnet, so the
+ * contract is the source; a rotation that lands first only makes this one `open` fail.
+ */
+async function readVerifier(config: Extract<DemoConfig, { kind: "ready" }>): Promise<Buffer> {
+  const pactConfig = (await readContract(config.chain, config.buyer.publicKey(), config.chain.pactContractId, "get_config", [])) as { verifier?: unknown };
+  const key = pactConfig.verifier;
+  if (!(key instanceof Uint8Array) || key.length !== 32) throw new Error("the pact contract named no verifier key");
+  return Buffer.from(key);
+}
+
 async function readBalance(config: Extract<DemoConfig, { kind: "ready" }>): Promise<bigint> {
   const buyer = config.buyer.publicKey();
   const pactConfig = (await readContract(config.chain, buyer, config.chain.pactContractId, "get_config", [])) as { token?: unknown };
@@ -104,6 +115,8 @@ export interface DemoDeps {
   /** Stand-ins for the three chain calls, for tests. */
   latestLedger?: (chain: ChainConfig) => Promise<number>;
   balance?: (config: Extract<DemoConfig, { kind: "ready" }>) => Promise<bigint>;
+  /** The verifier key the pact contract is configured with, which `open` must name (ADR-029). */
+  verifier?: (config: Extract<DemoConfig, { kind: "ready" }>) => Promise<Buffer>;
   submit?: typeof invoke;
   nonce?: () => bigint;
 }
@@ -120,8 +133,13 @@ export async function openDemoPact(client: string, deps: DemoDeps = {}): Promise
 
   let now: number;
   let balance: bigint;
+  let verifier: Buffer;
   try {
-    [now, balance] = await Promise.all([(deps.latestLedger ?? latestLedger)(config.chain), (deps.balance ?? readBalance)(config)]);
+    [now, balance, verifier] = await Promise.all([
+      (deps.latestLedger ?? latestLedger)(config.chain),
+      (deps.balance ?? readBalance)(config),
+      (deps.verifier ?? readVerifier)(config),
+    ]);
   } catch (err) {
     console.warn("playground: chain unreachable:", err instanceof Error ? err.message : err);
     return { kind: "chain-unreachable" };
@@ -139,6 +157,7 @@ export async function openDemoPact(client: string, deps: DemoDeps = {}): Promise
     conditionHash: demoConditionHash(nonce),
     verdictDeadline,
     settleDeadline,
+    verifier,
   });
 
   try {
@@ -173,7 +192,7 @@ export function demoConditionHash(nonce: bigint): Buffer {
  * The contract's `OpenParams` as an ScVal. A Soroban struct is a map with symbol keys in sorted order; the
  * unit enum variant `Metering::None` is a one-element vector holding its name, and `Silence::Refund` is 1.
  */
-export function openParams(p: { buyer: string; seller: string; nonce: bigint; conditionHash: Buffer; verdictDeadline: number; settleDeadline: number }): xdr.ScVal {
+export function openParams(p: { buyer: string; seller: string; nonce: bigint; conditionHash: Buffer; verdictDeadline: number; settleDeadline: number; verifier: Buffer }): xdr.ScVal {
   const entry = (key: string, val: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val });
   return xdr.ScVal.scvMap([
     entry("buyer", new Address(p.buyer).toScVal()),
@@ -185,6 +204,7 @@ export function openParams(p: { buyer: string; seller: string; nonce: bigint; co
     entry("settle_deadline", xdr.ScVal.scvU32(p.settleDeadline)),
     entry("silence", xdr.ScVal.scvU32(1)),
     entry("verdict_deadline", xdr.ScVal.scvU32(p.verdictDeadline)),
+    entry("verifier", xdr.ScVal.scvBytes(p.verifier)),
   ]);
 }
 

@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- Follows contracts ADR-028 and ADR-029: the playground's demo `open` names the contract's configured verifier (`OpenParams.verifier`), and the indexer records `refund_claimed` on the pact timeline without changing state or amounts (migration `011_refund_claimed_stage.sql`).
 - Exact-refund pact ids are recomputed with the contract binding from ADR-027 (audit H-02): `pactIdOf` takes the contract first, and Studio derives the USDC SAC from its trusted issuer and refuses records naming another token.
 - ESLint (Next's core-web-vitals and TypeScript rules) runs in CI as `pnpm lint`; internal links use `next/link`, and the nav drawer and certificate checks no longer reset state inside effects (XC-19).
 - `SECURITY.md` no longer names an email address that does not exist; report through the private advisory form.

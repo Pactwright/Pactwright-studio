@@ -90,6 +90,9 @@ export function decodePactEvent(raw: RawEvent): DecodedEvent | null {
       return { ...base, stage: "meter_closed", pactState: "settled", toSeller: int(d.to_seller), toBuyer: int(d.to_buyer) };
     case "released":
       return { ...base, stage: "released", pactState: "released", toSeller: "0", toBuyer: int(d.to_buyer) };
+    case "refund_claimed":
+      // ADR-028: a held refund paid out. The settle already counted it in to_buyer, so no state or amounts.
+      return { ...base, stage: "refund_claimed" };
     default:
       return null;
   }

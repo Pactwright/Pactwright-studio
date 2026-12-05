@@ -38,6 +38,7 @@ describe("states", () => {
 describe("timeline events", () => {
   // Event data as the indexer stores it (from a testnet pact).
   it("describes an opened pact with its cap and verdict deadline", () => {
+    expect(describeEvent({ stage: "refund_claimed", data: { to_buyer: "5000000" } })).toMatchObject({ title: "Refund claimed" });
     const e = describeEvent({ stage: "opened", data: { cap: "10000000", verdict_deadline: 5454646 } });
     expect(e).toEqual({ title: "Opened", detail: "1.00 USDC locked in escrow. Verdict due by ledger 5454646.", ink: "indigo" });
   });

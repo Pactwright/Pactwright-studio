@@ -90,5 +90,9 @@ export function describeEvent(event: Pick<PactEventRow, "stage" | "data">): { ti
       return { title: "Refunded", detail: "The money went back to the buyer.", ink: "red" };
     case "meter_closed":
       return { title: "Meter closed", detail: "Metered usage was closed.", ink: "indigo" };
+    case "refund_claimed": {
+      const buyer = stroopsToUsdc(d.to_buyer) ?? "The held";
+      return { title: "Refund claimed", detail: `${buyer} USDC held at settlement was paid to the buyer.`, ink: "teal" };
+    }
   }
 }

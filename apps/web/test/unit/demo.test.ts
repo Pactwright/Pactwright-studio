@@ -43,6 +43,7 @@ const deps = (over: Record<string, unknown> = {}) => ({
   throttle: new Throttle(() => clock),
   latestLedger: vi.fn(async () => 1_000),
   balance: vi.fn(async () => 5n * DEMO_CAP_STROOPS),
+  verifier: vi.fn(async () => Buffer.alloc(32, 7)),
   submit: vi.fn(async () => ({ txHash: "ab".repeat(32), ledger: 1_002, returnValue: PACT_ID })),
   nonce: () => 42n,
   ...over,
@@ -134,10 +135,10 @@ describe("openDemoPact", () => {
 
 describe("the pact it opens", () => {
   it("has a struct with sorted keys, which is what the contract decodes", () => {
-    const map = openParams({ buyer: BUYER.publicKey(), seller: SELLER, nonce: 1n, conditionHash: demoConditionHash(1n), verdictDeadline: 10, settleDeadline: 20 }).map()!;
+    const map = openParams({ buyer: BUYER.publicKey(), seller: SELLER, nonce: 1n, conditionHash: demoConditionHash(1n), verdictDeadline: 10, settleDeadline: 20, verifier: Buffer.alloc(32, 7) }).map()!;
     const keys = map.map((e) => e.key().sym().toString());
     expect(keys).toEqual([...keys].sort());
-    expect(keys).toEqual(["buyer", "cap", "condition_hash", "meter", "nonce", "seller", "settle_deadline", "silence", "verdict_deadline"]);
+    expect(keys).toEqual(["buyer", "cap", "condition_hash", "meter", "nonce", "seller", "settle_deadline", "silence", "verdict_deadline", "verifier"]);
   });
 
   it("gets its own condition hash per nonce, and costs ten cents", () => {
