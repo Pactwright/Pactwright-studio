@@ -4,6 +4,7 @@ import { getPactById } from "@/lib/pacts";
 import { Timeline } from "@/components/Timeline";
 import { StateBadge } from "@/components/StateBadge";
 import { AccountLink } from "@/components/TxLink";
+import { CopyButton } from "@/components/CopyButton";
 import { Seal } from "@/components/Seal";
 import { ReleaseClock } from "@/components/ReleaseClock";
 import { readReleaseView } from "@/lib/release-view";
@@ -41,6 +42,7 @@ export default async function PactPage({
           <div>
             <span className="field-label">Pact ID</span>
             <h1 className="id-heading">{pact.pact_id}</h1>
+            <CopyButton value={pact.pact_id} label="Copy pact ID" />
             <div className="pact-stamp">
               <StateBadge state={pact.state} size="large" />
             </div>
@@ -68,13 +70,13 @@ export default async function PactPage({
           <div>
             <dt className="field-label">Buyer</dt>
             <dd className="value">
-              <AccountLink address={pact.buyer} />
+              <AccountLink address={pact.buyer} copyLabel="Copy buyer address" />
             </dd>
           </div>
           <div>
             <dt className="field-label">Seller</dt>
             <dd className="value">
-              <AccountLink address={pact.seller} /> · <a href={`/seller/${pact.seller}`}>record</a>
+              <AccountLink address={pact.seller} copyLabel="Copy seller address" /> · <a href={`/seller/${pact.seller}`}>record</a>
             </dd>
           </div>
           <div>
