@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-05 |
-| Progress | **49 / 53 tasks (92%)** |
+| Last updated | 2026-12-10 |
+| Progress | **50 / 54 tasks (93%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 32 | 28 | 88% |
+| Phase 5 — Studio MVP | 33 | 29 | 88% |
 | Phase 7 — v1 | 7 | 7 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 7 | 7 | 100% |
@@ -70,6 +70,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-29** Auto-release keeper: release escrow the chain confirms is due, on a schedule — core · M · S-19 · ADR-024 · `feat/keepers` (2026-12-03)
 - [x] **S-31** Webhooks: a signed POST for every state change of an address's pacts, with retries and a delivery log — core · M · S-02 · `feat/webhooks` (2026-12-03)
 - [x] **S-32** Exact-refund pacts in Studio, from the facilitator's record, each id recomputed and each transfer read from Horizon — core · M · S-02, Kit K-30 · ADR-026 (Proposed) · `feat/exact-refund-pacts` (2026-12-03)
+- [x] **S-33** Copy buttons beside pact IDs, addresses and transaction hashes: the exact value on the clipboard, the outcome visible and announced — core · T · S-06, S-08 · `feat/copy-buttons` (2026-12-10) · A pact ID was text to select by hand and an address or hash left the page when clicked. Each value now has a native `<button>` that copies the full string, never the shortened form, and reports "Copied" or "Copy failed" as visible text inside a polite live region
 - [x] **S-30** Live canary on `/status`: record each scheduled testnet pact and show the last live purchase — core · M · S-27, Kit K-27 · `feat/canary` (2026-12-03)
 
 ## Phase 7 — v1
@@ -103,6 +104,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-10 | `feat/copy-buttons` | S-33 (new, `[x]`) | A pact ID was only text to select by hand, and a truncated address or transaction hash was a link away from the page. `components/CopyButton.tsx` is a native `<button>` with an accessible name that copies the exact value and writes "Copied" or "Copy failed" into a polite live region next to it, so the confirmation is visible and announced and focus never moves. It sits beside `TxLink`, `AccountLink` and `ContractLink` and after the pact page's ID heading; buyer and seller copies are named. No new dependency, no CSS change. Phase 5 28 → 29, total 49/53 → 50/54. |
 | 2026-12-05 | `fix/h02-pact-id-contract` | P8-03 (contracts; no Studio row) | Studio side of audit finding H-02, following contracts#126 and Kit#207 (**ADR-027**). `pactIdOf(contract, buyer, seller, nonce, conditionHash)` commits to a contract address. For exact-refund pacts (ADR-026) that address is the USDC SAC, which Studio derives itself from the USDC issuer and network it already trusts (`usdcSacOf`), never from the facilitator's record. A record whose `asset` is not that SAC is refused, and so is a record whose id was derived under another contract. `test/fixtures/pact_id.json` is re-copied from the contracts PR, with its pinned sha256 updated. ADR-026 has an amendment note. 748 tests pass. Progress unchanged, 49/53. |
 | 2026-12-04 | `docs/s19-done` | S-19 → `[x]` | ADR-021 accepted (core review). Studio redeployed to the hosted testnet for the first time since 2026-11-08, with `FACILITATOR_API_KEY` set and the facilitator's API keys rotated. `POST /api/pacts/a81d85e8…2027/release` simulated the call, forwarded it to the facilitator's `/pact/submit`, and the sponsor paid: tx 76acf1d0ea27fe209fb0816a77e7c701cc649a75a7a5b3c232a421f476e00694 succeeded at ledger 6,069,648 and credited 1.0000000 USDC to buyer `GALU…JTVP`, 36 days after the settle deadline. README rows for the release board and keepers updated (both now deployed). Phase 5 27 → 28, total 48/53 → 49/53. |
 | 2026-12-04 | `chore/dependabot-ignore-sdk17` | XC-05 (status unchanged) | `@stellar/stellar-sdk` 17 moves as one migration with Kit and the facilitator (Pactwright-Kit#202: `Uint8Array` byte types, CAP-71 auth, rebuilt XDR API). `.github/dependabot.yml` now skips its majors until then; #100 closed in favour of that issue. |
