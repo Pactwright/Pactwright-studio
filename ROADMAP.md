@@ -17,7 +17,6 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 
 | Section | Tasks | Done | % |
 |---|---|---|---|
-| 2026-12-22 | dependabot #156 | — | npm minor/patch group: next 16.5.1, eslint-config-next 16.5.1, Playwright 1.66.0, @axe-core/playwright 4.14.1, @types/node and @types/react updates, plus the `Simulator.tsx` sample link moved to `next/link` for the new lint rule; lockfile merged with #153 eslint 10. Progress unchanged, 49/53. |
 | Foundations (this repo) | 6 | 6 | 100% |
 | Phase 5 — Studio MVP | 32 | 28 | 88% |
 | Phase 7 — v1 | 7 | 7 | 100% |
@@ -104,6 +103,8 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-22 | dependabot #156 | — | npm minor/patch group: next 16.5.1, eslint-config-next 16.5.1, Playwright 1.66.0, @axe-core/playwright 4.14.1, @types/node and @types/react updates, plus the `Simulator.tsx` sample link moved to `next/link` for the new lint rule; lockfile merged with #153 eslint 10. Progress unchanged, 49/53. |
+| 2026-12-22 | dependabot #155 | — | GitHub Actions group: pnpm/action-setup, actions/setup-node, github/codeql-action, ossf/scorecard-action updates in one PR. Progress unchanged, 49/53. |
 | 2026-12-22 | dependabot #153 | — | Bumped `eslint` 9.39.5 → 10.16.0 with regenerated `pnpm-lock.yaml`; typecheck, lint, tests and `next build` pass. Progress unchanged, 49/53. |
 | 2026-12-05 | `fix/h02-pact-id-contract` | P8-03 (contracts; no Studio row) | Studio side of audit finding H-02, following contracts#126 and Kit#207 (**ADR-027**). `pactIdOf(contract, buyer, seller, nonce, conditionHash)` commits to a contract address. For exact-refund pacts (ADR-026) that address is the USDC SAC, which Studio derives itself from the USDC issuer and network it already trusts (`usdcSacOf`), never from the facilitator's record. A record whose `asset` is not that SAC is refused, and so is a record whose id was derived under another contract. `test/fixtures/pact_id.json` is re-copied from the contracts PR, with its pinned sha256 updated. ADR-026 has an amendment note. 748 tests pass. Progress unchanged, 49/53. |
 | 2026-12-04 | `docs/s19-done` | S-19 → `[x]` | ADR-021 accepted (core review). Studio redeployed to the hosted testnet for the first time since 2026-11-08, with `FACILITATOR_API_KEY` set and the facilitator's API keys rotated. `POST /api/pacts/a81d85e8…2027/release` simulated the call, forwarded it to the facilitator's `/pact/submit`, and the sponsor paid: tx 76acf1d0ea27fe209fb0816a77e7c701cc649a75a7a5b3c232a421f476e00694 succeeded at ledger 6,069,648 and credited 1.0000000 USDC to buyer `GALU…JTVP`, 36 days after the settle deadline. README rows for the release board and keepers updated (both now deployed). Phase 5 27 → 28, total 48/53 → 49/53. |
