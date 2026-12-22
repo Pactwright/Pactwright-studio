@@ -17,6 +17,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 
 | Section | Tasks | Done | % |
 |---|---|---|---|
+| 2026-12-22 | dependabot #155 | — | GitHub Actions group: pnpm/action-setup, actions/setup-node, github/codeql-action, ossf/scorecard-action updates in one PR. Progress unchanged, 49/53. |
 | Foundations (this repo) | 6 | 6 | 100% |
 | Phase 5 — Studio MVP | 32 | 28 | 88% |
 | Phase 7 — v1 | 7 | 7 | 100% |
