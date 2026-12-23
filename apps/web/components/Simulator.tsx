@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { PactState } from "@/lib/types";
 
 type ScenarioKey = "full" | "partial" | "denied" | "timeout";
@@ -201,7 +202,7 @@ export function Simulator() {
 
         <div className="sim-footer">
           <code className="mono">{s.hashMeta}</code>
-          <a href={`/pact/${SAMPLE_PACT_ID}`}>Inspect sample pact in Explorer &rarr;</a>
+          <Link href={`/pact/${SAMPLE_PACT_ID}`}>Inspect sample pact in Explorer &rarr;</Link>
         </div>
       </div>
     </div>
