@@ -103,6 +103,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-22 | dependabot #157 | — | GitHub Actions group: github/codeql-action init, analyze and upload-sarif bumped 4.39.6 → 4.39.7 (pinned SHA), including the Scorecard SARIF upload. No code or dependency lockfile change; Progress unchanged, 49/53. |
 | 2026-12-22 | dependabot #158 | — | npm minor/patch group: next 16.5.3, @axe-core/playwright 4.14.1, @playwright/test 1.66.1, @types/node 24.19.5, @types/react 19.3.4 and tooling updates, plus the `Simulator.tsx` sample link moved to `next/link` for the new lint rule; supersedes #156. Progress unchanged, 49/53. |
 | 2026-12-22 | dependabot #155 | — | GitHub Actions group: pnpm/action-setup, actions/setup-node, github/codeql-action, ossf/scorecard-action updates in one PR. Progress unchanged, 49/53. |
 | 2026-12-22 | dependabot #153 | — | Bumped `eslint` 9.39.5 → 10.16.0 with regenerated `pnpm-lock.yaml`; typecheck, lint, tests and `next build` pass. Progress unchanged, 49/53. |
