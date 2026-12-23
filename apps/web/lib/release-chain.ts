@@ -5,7 +5,7 @@
  *
  * Studio signs nothing here. `release` needs no authorization, so the call is built and simulated with no
  * source account, and the facilitator's `POST /pact/submit` (ADR-004) pays the fee and submits it under
- * its own API keys, rate limits and fee ceiling — the same path `@pactwright/contracts-client`'s
+ * its own API keys, rate limits and fee ceiling — the same path `@pactwright-kit/contracts-client`'s
  * `submitPactCall` uses.
  */
 import { contract, rpc, xdr } from "@stellar/stellar-sdk";

@@ -88,7 +88,7 @@ export async function diagnose(input: string, fetcher: Fetcher, expect: DoctorEx
   // 2. The payment requirements: x402 v2 carries them in the body and in a header.
   const requirements = readRequirements(res.body, res.headers["payment-required"]);
   if (!requirements.ok) {
-    add({ id: "requirements", level: "fail", title: "Payment terms unreadable", detail: requirements.reason, fix: "Use @pactwright/seller's pact() middleware, which writes x402 v2 terms." });
+    add({ id: "requirements", level: "fail", title: "Payment terms unreadable", detail: requirements.reason, fix: "Use @pactwright-kit/seller's pact() middleware, which writes x402 v2 terms." });
     return finish(input, res.status, findings);
   }
   const terms = requirements.value;
@@ -109,7 +109,7 @@ export async function diagnose(input: string, fetcher: Fetcher, expect: DoctorEx
       level: "fail",
       title: "No pact terms",
       detail: "None of the accepted payments carries `extra.pactwright`. This is a plain x402 endpoint: a buyer can pay, with no condition, verdict or refund.",
-      fix: "Wrap the route in pact() from @pactwright/seller.",
+      fix: "Wrap the route in pact() from @pactwright-kit/seller.",
     });
     return finish(input, res.status, findings);
   }
