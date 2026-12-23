@@ -304,7 +304,7 @@ The 503 rule: a probe that cannot be measured is an alert, never a pass. Every s
 
 ## Community
 
-- Discord: [discord.gg/4WFU6fwPe](https://discord.gg/4WFU6fwPe)
+- Discord: [discord.com/invite/CpgrrhPeC](https://discord.com/invite/CpgrrhPeC)
 - Telegram: [t.me/Pactwright](https://t.me/Pactwright)
 - Documentation hub: [pactwright.github.io/docs](https://pactwright.github.io/docs/)
 - The other repositories: [Contracts](https://github.com/Pactwright/Pactwright-contracts) · [Kit](https://github.com/Pactwright/Pactwright-Kit)
