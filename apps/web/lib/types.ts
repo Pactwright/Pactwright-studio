@@ -1,6 +1,6 @@
 /**
  * Row types for migrations/001_core.sql. Amounts are decimal strings (numeric(30,7)).
- * Keep in sync with @pactwright/core schemas.ts and the SQL.
+ * Keep in sync with @pactwright-kit/core schemas.ts and the SQL.
  */
 export type Mode = "exact-refund" | "escrow";
 export type PactState = "funded" | "paid" | "allowed" | "denied" | "settled" | "released" | "refunded";

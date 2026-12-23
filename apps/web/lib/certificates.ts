@@ -1,6 +1,6 @@
 /**
  * Certificate queries and formatting. ROADMAP S-05.
- * Matches CertificateSchema from @pactwright/core.
+ * Matches CertificateSchema from @pactwright-kit/core.
  */
 import { db } from "@/lib/db";
 import { chainConfig, readContract } from "@/lib/chain";

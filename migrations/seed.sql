@@ -2,16 +2,16 @@
 
 -- 1. Pollar & accensa test sellers
 -- The refund on pact 3 below has to come from a vault, so Pollar's row names a checksummed Accensa
--- RefundVault contract id. Inference Cloud keeps the placeholder key this file has always used.
+-- RefundVault contract id. Inference Cloud's address is a valid key nobody holds, so API responses pass the spec's address pattern.
 insert into sellers (address, name, delivery_key, refund_vault) values
   ('GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', 'Pollar Weather API', '4444444444444444444444444444444444444444444444444444444444444444', 'CAN4XKE3YUTQDPF6A3VCUWGITJSE53FWQRRSRXMS5PCG4LFVUMNIXMYX'),
-  ('GCEXAMPLESELLERACCOUNT2222222222222222222222222222222222222222', 'Inference Cloud', '5555555555555555555555555555555555555555555555555555555555555555', 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+  ('GCBDWAYNLOE4N4J3Q6OXF4WUE466BTX6GHEKJWYWDWACNOUOIMLYQGQ4', 'Inference Cloud', '5555555555555555555555555555555555555555555555555555555555555555', 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
 on conflict (address) do nothing;
 
 -- 2. Test routes
 insert into routes (seller, resource_url, mode, price, verify_min_amount, silence, verdict_ledgers, settle_ledgers, refund_window_ledgers) values
   ('GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5', 'https://api.pactwright.dev/data/weather', 'escrow', 10.0000000, 5.0000000, 'refund', 500, 1000, 100),
-  ('GCEXAMPLESELLERACCOUNT2222222222222222222222222222222222222222', 'https://api.pactwright.dev/compute/inference', 'exact-refund', 5.0000000, null, 'refund', null, null, 200)
+  ('GCBDWAYNLOE4N4J3Q6OXF4WUE466BTX6GHEKJWYWDWACNOUOIMLYQGQ4', 'https://api.pactwright.dev/compute/inference', 'exact-refund', 5.0000000, null, 'refund', null, null, 200)
 on conflict (seller, resource_url) do nothing;
 
 -- 3. Test agent and budget
@@ -102,7 +102,7 @@ insert into pacts (
   '2222222222222222222222222222222222222222222222222222222222222222',
   'exact-refund',
   'GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVWGS',
-  'GCEXAMPLESELLERACCOUNT2222222222222222222222222222222222222222',
+  'GCBDWAYNLOE4N4J3Q6OXF4WUE466BTX6GHEKJWYWDWACNOUOIMLYQGQ4',
   'https://api.pactwright.dev/compute/inference',
   5.0000000,
   'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
@@ -117,7 +117,7 @@ insert into pacts (
 ) on conflict (pact_id) do nothing;
 
 insert into pact_events (pact_id, stage, tx_hash, ledger, data) values
-  ('2222222222222222222222222222222222222222222222222222222222222222', 'opened', 'tx_open_2222222222222222222222222222222222222222222222222222222222222222', 50000100, '{"pact_id": "2222222222222222222222222222222222222222222222222222222222222222", "buyer": "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVWGS", "seller": "GCEXAMPLESELLERACCOUNT2222222222222222222222222222222222222222", "cap": "50000000", "condition_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "metered": false, "silence": 1, "verdict_deadline": 50005000, "settle_deadline": 50006000}'::jsonb)
+  ('2222222222222222222222222222222222222222222222222222222222222222', 'opened', 'tx_open_2222222222222222222222222222222222222222222222222222222222222222', 50000100, '{"pact_id": "2222222222222222222222222222222222222222222222222222222222222222", "buyer": "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVWGS", "seller": "GCBDWAYNLOE4N4J3Q6OXF4WUE466BTX6GHEKJWYWDWACNOUOIMLYQGQ4", "cap": "50000000", "condition_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "metered": false, "silence": 1, "verdict_deadline": 50005000, "settle_deadline": 50006000}'::jsonb)
 on conflict do nothing;
 
 -- 6. Pact 3: Refunded Pact (pending receipt anchor)
