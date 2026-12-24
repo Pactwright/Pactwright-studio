@@ -2,7 +2,6 @@ import { getPrincipalDashboardData } from "@/lib/principal";
 import { AccountLink } from "@/components/TxLink";
 import { StateBadge } from "@/components/StateBadge";
 import { formatUsdc, modeName } from "@/lib/format";
-import type { PactState } from "@/lib/types";
 
 export default async function PrincipalViewPage({
   searchParams,
@@ -19,21 +18,26 @@ export default async function PrincipalViewPage({
         <article className="panel">
           <h1>Principal View</h1>
           <p className="notice">
-            No principals are registered yet. Running Studio locally? Load the sample accounts with <code>pnpm db:seed</code>.
+            Studio has not indexed a purchase yet. A buyer appears here after its first pact.
           </p>
         </article>
       </main>
     );
   }
 
-  const { principal, allPrincipals, agents, budgets, livePacts, metrics } = data;
+  const { principal, allPrincipals, unknownPrincipal, agents, budgets, livePacts, metrics } = data;
 
   return (
     <main className="shell">
       <article className="panel panel--head">
         <span className="field-label">Principal View</span>
         <h1 className="id-heading">{principal}</h1>
-        <p className="prose">The account that funds these agents, with each agent&apos;s budget and the pacts open right now.</p>
+        <p className="prose">What this account and its agents have spent through Pactwright, and the pacts open right now.</p>
+        {unknownPrincipal && (
+          <p className="notice" role="note">
+            Studio has no purchase or agent for the account you asked for, so this is the most recent buyer instead.
+          </p>
+        )}
         <p className="actions">
           <a href={`/statement/${principal}`}>Download a statement (CSV)</a> ·{" "}
           <a href={`/statement/${principal}?format=json`}>as JSON</a>
@@ -52,32 +56,62 @@ export default async function PrincipalViewPage({
 
         <section className="totals" aria-label="Totals">
           <div className="stat">
-            <span className="field-label">Allocated</span>
-            <span className="value">{formatUsdc(metrics.totalBudget)} USDC</span>
-            <small>Across all agent budgets</small>
+            <span className="field-label">Paid to sellers</span>
+            <span className="value">{formatUsdc(metrics.paidToSellers)} USDC</span>
+            <small>Across {metrics.pacts} {metrics.pacts === 1 ? "pact" : "pacts"}</small>
           </div>
           <div className="stat">
-            <span className="field-label">Funded</span>
-            <span className="value">{formatUsdc(metrics.fundedBudget)} USDC</span>
-            <small>Ready for agents to spend</small>
+            <span className="field-label">Returned</span>
+            <span className="value">{formatUsdc(metrics.returned)} USDC</span>
+            <small>Sent back to the buyer</small>
           </div>
           <div className="stat">
-            <span className="field-label">Agents</span>
-            <span className="value">{metrics.activeAgentsCount}</span>
-            <small>Signing accounts</small>
+            <span className="field-label">In escrow</span>
+            <span className="value">{formatUsdc(metrics.inEscrow)} USDC</span>
+            <small>Held by the contract now</small>
           </div>
           <div className="stat">
             <span className="field-label">Open pacts</span>
-            <span className="value">{metrics.livePactsCount}</span>
+            <span className="value">{metrics.openPacts}</span>
             <small>Not yet finished on-chain</small>
           </div>
         </section>
 
-        <section className="doc-section" aria-labelledby="budgets-title">
-          <h2 id="budgets-title">Agent budgets</h2>
-          {budgets.length === 0 ? (
-            <p className="empty-note">None of these agents has a budget yet.</p>
-          ) : (
+        <section className="doc-section" aria-labelledby="agents-title">
+          <h2 id="agents-title">Spending by account</h2>
+          <div className="ledger-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Account</th>
+                  <th scope="col">Name</th>
+                  <th scope="col" className="num">Pacts</th>
+                  <th scope="col" className="num">Paid (USDC)</th>
+                  <th scope="col" className="num">Returned (USDC)</th>
+                  <th scope="col" className="num">In escrow (USDC)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agents.map((a) => (
+                  <tr key={a.address}>
+                    <td className="mono">
+                      <AccountLink address={a.address} />
+                    </td>
+                    <td>{a.label ?? "Unnamed"}</td>
+                    <td className="mono num">{a.pacts}</td>
+                    <td className="mono num">{formatUsdc(a.to_seller)}</td>
+                    <td className="mono num">{formatUsdc(a.to_buyer)}</td>
+                    <td className="mono num">{formatUsdc(a.in_escrow)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {budgets.length > 0 && (
+          <section className="doc-section" aria-labelledby="budgets-title">
+            <h2 id="budgets-title">Agent budgets</h2>
             <div className="ledger-wrap">
               <table className="ledger">
                 <thead>
@@ -113,8 +147,8 @@ export default async function PrincipalViewPage({
                 </tbody>
               </table>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="doc-section" aria-labelledby="open-title">
           <h2 id="open-title">Open pacts</h2>
@@ -141,7 +175,7 @@ export default async function PrincipalViewPage({
                         </a>
                       </td>
                       <td>
-                        <StateBadge state={p.state as PactState} />
+                        <StateBadge state={p.state} />
                       </td>
                       <td>{modeName(p.mode)}</td>
                       <td className="mono num">{formatUsdc(p.cap)}</td>

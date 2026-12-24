@@ -1,113 +1,76 @@
 /**
- * Merchant dashboard queries and metrics. ROADMAP P7-10.
+ * Merchant dashboard queries and metrics. ROADMAP P7-10, P7-24.
+ *
+ * Everything here comes from pacts Studio has indexed. A seller appears because it has sold something or
+ * because it registered; registration only adds a name. Totals are `readStats`, so this page and the public
+ * seller record can never disagree about the same account.
  */
 import { db } from "@/lib/db";
+import { readStats, type Stats } from "@/lib/stats";
+import type { Mode } from "@/lib/types";
+
+/** How many sellers the chooser offers, most recent sale first. */
+export const SELLER_LIMIT = 50;
+export const RESOURCE_LIMIT = 100;
 
 export interface SellerInfo {
   address: string;
-  name: string;
-  delivery_key: string;
-  refund_vault: string | null;
+  /** Null for a seller that has sold but never registered. */
+  name: string | null;
 }
 
-export interface RouteInfo {
-  id: number;
-  seller: string;
+export interface ResourceInfo {
+  /** Empty for escrow pacts: the contract does not record what was bought. */
   resource_url: string;
-  mode: string;
-  price: string;
-  verify_min_amount: string | null;
-  silence: string | null;
-  refund_window_ledgers: number;
-}
-
-export interface MerchantMetrics {
-  totalRevenue: string;
-  totalPacts: number;
-  settledPacts: number;
-  refundedPacts: number;
-  disputeCount: number;
-  refundRate: number;
-  disputeRate: number;
+  mode: Mode;
+  pacts: number;
+  /** Decimal USDC strings, exact. */
+  to_seller: string;
+  to_buyer: string;
 }
 
 export interface MerchantDashboardData {
   seller: SellerInfo;
   allSellers: SellerInfo[];
-  metrics: MerchantMetrics;
-  routes: RouteInfo[];
+  /** The address asked for, when Studio knows no such seller and another is shown instead. */
+  unknownSeller?: string;
+  stats: Stats;
+  resources: ResourceInfo[];
 }
 
 export async function getMerchantDashboardData(sellerAddress?: string): Promise<MerchantDashboardData | null> {
   const pool = db();
 
-  // 1. Fetch all sellers
-  const sellersRes = await pool.query<SellerInfo>(
-    "SELECT address, name, delivery_key, refund_vault FROM sellers ORDER BY created_at ASC"
+  // The requested seller sorts first, so the limit can never hide it.
+  const sellers = await pool.query<SellerInfo>(
+    `SELECT coalesce(s.address, p.seller) AS address, s.name
+       FROM sellers s
+       FULL JOIN (SELECT seller, max(created_at) AS last_sale FROM pacts GROUP BY seller) p ON p.seller = s.address
+      ORDER BY coalesce(s.address, p.seller) IS NOT DISTINCT FROM $1 DESC, p.last_sale DESC NULLS LAST, 1
+      LIMIT $2`,
+    [sellerAddress ?? null, SELLER_LIMIT],
   );
+  const seller = sellers.rows[0];
+  if (!seller) return null;
 
-  if (sellersRes.rows.length === 0) {
-    return null;
-  }
-
-  const allSellers = sellersRes.rows;
-  const currentSeller = sellerAddress
-    ? allSellers.find((s) => s.address === sellerAddress) ?? allSellers[0]
-    : allSellers[0];
-
-  // 2. Query routes
-  const routesRes = await pool.query<RouteInfo>(
-    "SELECT id, seller, resource_url, mode, price, verify_min_amount, silence, refund_window_ledgers FROM routes WHERE seller = $1",
-    [currentSeller.address]
-  );
-
-  // 3. Query pacts and metrics for this seller
-  const pactsRes = await pool.query<{
-    pact_id: string;
-    state: string;
-    to_seller: string;
-    to_buyer: string;
-    cap: string;
-  }>(
-    "SELECT pact_id, state, to_seller, to_buyer, cap FROM pacts WHERE seller = $1",
-    [currentSeller.address]
-  );
-
-  const pacts = pactsRes.rows;
-  const totalPacts = pacts.length;
-  let totalRevenueNum = 0;
-  let settledPacts = 0;
-  let refundedPacts = 0;
-  let disputeCount = 0;
-
-  for (const p of pacts) {
-    totalRevenueNum += Number(p.to_seller || 0);
-    if (p.state === "settled" || p.state === "paid" || p.state === "released") {
-      settledPacts++;
-    }
-    if (p.state === "refunded") {
-      refundedPacts++;
-    }
-    if (p.state === "denied") {
-      disputeCount++;
-    }
-  }
-
-  const refundRate = totalPacts > 0 ? (refundedPacts / totalPacts) * 100 : 0;
-  const disputeRate = totalPacts > 0 ? (disputeCount / totalPacts) * 100 : 0;
+  const [stats, resources] = await Promise.all([
+    readStats(seller.address),
+    pool.query<ResourceInfo>(
+      `SELECT resource_url, mode, count(*)::int AS pacts, sum(to_seller)::text AS to_seller, sum(to_buyer)::text AS to_buyer
+         FROM pacts
+        WHERE seller = $1
+        GROUP BY resource_url, mode
+        ORDER BY count(*) DESC, resource_url
+        LIMIT $2`,
+      [seller.address, RESOURCE_LIMIT],
+    ),
+  ]);
 
   return {
-    seller: currentSeller,
-    allSellers,
-    routes: routesRes.rows,
-    metrics: {
-      totalRevenue: totalRevenueNum.toFixed(7),
-      totalPacts,
-      settledPacts,
-      refundedPacts,
-      disputeCount,
-      refundRate: Math.round(refundRate * 10) / 10,
-      disputeRate: Math.round(disputeRate * 10) / 10,
-    },
+    seller,
+    allSellers: sellers.rows,
+    ...(sellerAddress && sellerAddress !== seller.address ? { unknownSeller: sellerAddress } : {}),
+    stats,
+    resources: resources.rows,
   };
 }

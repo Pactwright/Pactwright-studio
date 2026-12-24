@@ -1,12 +1,24 @@
 /**
- * Principal view queries and budget management. ROADMAP P7-11.
+ * Principal view queries. ROADMAP P7-11, P7-24.
+ *
+ * An account appears because it has bought something, or because agents are registered to it. A buyer with no
+ * registered principal is shown as its own account, so real spending is visible without anyone signing up.
  */
 import { db } from "@/lib/db";
+import type { Mode, PactState } from "@/lib/types";
 
-export interface AgentInfo {
+/** How many accounts the chooser offers, most recent purchase first. */
+export const PRINCIPAL_LIMIT = 50;
+export const OPEN_PACT_LIMIT = 100;
+
+export interface AgentSpend {
   address: string;
-  principal: string;
   label: string | null;
+  pacts: number;
+  /** Decimal USDC strings, exact. */
+  in_escrow: string;
+  to_seller: string;
+  to_buyer: string;
 }
 
 export interface BudgetInfo {
@@ -16,103 +28,102 @@ export interface BudgetInfo {
   asset: string;
   status: string;
   gate: string;
-  funding_tx: string | null;
 }
 
 export interface LivePactInfo {
   pact_id: string;
-  buyer: string;
   seller: string;
-  resource_url: string;
   cap: string;
-  state: string;
-  mode: string;
+  state: PactState;
+  mode: Mode;
 }
 
 export interface PrincipalDashboardData {
   principal: string;
   allPrincipals: string[];
-  agents: AgentInfo[];
+  /** The address asked for, when Studio knows no such account and another is shown instead. */
+  unknownPrincipal?: string;
+  /** Every account that spends for this principal, itself included when it buys directly. */
+  agents: AgentSpend[];
   budgets: BudgetInfo[];
   livePacts: LivePactInfo[];
-  metrics: {
-    totalBudget: string;
-    fundedBudget: string;
-    activeAgentsCount: number;
-    livePactsCount: number;
-  };
+  metrics: { pacts: number; openPacts: number; inEscrow: string; paidToSellers: string; returned: string };
 }
 
 export async function getPrincipalDashboardData(principalAddress?: string): Promise<PrincipalDashboardData | null> {
   const pool = db();
 
-  // 1. Fetch distinct principals from agents table
-  const principalsRes = await pool.query<{ principal: string }>(
-    "SELECT DISTINCT principal FROM agents ORDER BY principal ASC"
+  // The requested account sorts first, so the limit can never hide it.
+  const principals = await pool.query<{ principal: string }>(
+    `SELECT principal
+       FROM (SELECT coalesce(a.principal, p.buyer) AS principal, p.last_buy
+               FROM agents a
+               FULL JOIN (SELECT buyer, max(created_at) AS last_buy FROM pacts GROUP BY buyer) p ON p.buyer = a.address) x
+      GROUP BY principal
+      ORDER BY principal IS NOT DISTINCT FROM $1 DESC, max(last_buy) DESC NULLS LAST, principal
+      LIMIT $2`,
+    [principalAddress ?? null, PRINCIPAL_LIMIT],
   );
+  const principal = principals.rows[0]?.principal;
+  if (!principal) return null;
 
-  if (principalsRes.rows.length === 0) {
-    return null;
-  }
-
-  const allPrincipals = principalsRes.rows.map((r) => r.principal);
-  const currentPrincipal = principalAddress && allPrincipals.includes(principalAddress)
-    ? principalAddress
-    : allPrincipals[0];
-
-  // 2. Query agents for this principal
-  const agentsRes = await pool.query<AgentInfo>(
-    "SELECT address, principal, label FROM agents WHERE principal = $1 ORDER BY created_at ASC",
-    [currentPrincipal]
+  const registered = await pool.query<{ address: string; label: string | null }>(
+    "SELECT address, label FROM agents WHERE principal = $1 ORDER BY created_at ASC",
+    [principal],
   );
-  const agents = agentsRes.rows;
-  const agentAddresses = agents.map((a) => a.address);
+  const labels = new Map(registered.rows.map((a) => [a.address, a.label]));
+  const buyers = [...new Set([principal, ...labels.keys()])];
 
-  // 3. Query budgets for these agents
-  let budgets: BudgetInfo[] = [];
-  if (agentAddresses.length > 0) {
-    const budgetsRes = await pool.query<BudgetInfo>(
-      "SELECT id, agent, amount, asset, status, gate, funding_tx FROM budgets WHERE agent = ANY($1)",
-      [agentAddresses]
-    );
-    budgets = budgetsRes.rows;
-  }
+  const [spend, totals, budgets, live] = await Promise.all([
+    pool.query<Omit<AgentSpend, "label">>(
+      `SELECT buyer AS address, count(*)::int AS pacts,
+              coalesce(sum(cap) FILTER (WHERE mode = 'escrow' AND state IN ('funded', 'allowed', 'denied')), 0)::text AS in_escrow,
+              sum(to_seller)::text AS to_seller, sum(to_buyer)::text AS to_buyer
+         FROM pacts
+        WHERE buyer = ANY($1)
+        GROUP BY buyer
+        ORDER BY count(*) DESC, buyer`,
+      [buyers],
+    ),
+    pool.query<{ pacts: number; open: number; in_escrow: string; to_seller: string; to_buyer: string }>(
+      `SELECT count(*)::int AS pacts,
+              count(*) FILTER (WHERE state IN ('funded', 'allowed', 'denied'))::int AS open,
+              coalesce(sum(cap) FILTER (WHERE mode = 'escrow' AND state IN ('funded', 'allowed', 'denied')), 0)::text AS in_escrow,
+              coalesce(sum(to_seller), 0)::text AS to_seller, coalesce(sum(to_buyer), 0)::text AS to_buyer
+         FROM pacts
+        WHERE buyer = ANY($1)`,
+      [buyers],
+    ),
+    pool.query<BudgetInfo>("SELECT id, agent, amount, asset, status, gate FROM budgets WHERE agent = ANY($1) ORDER BY id", [buyers]),
+    pool.query<LivePactInfo>(
+      `SELECT pact_id, seller, cap, state, mode
+         FROM pacts
+        WHERE buyer = ANY($1) AND state IN ('funded', 'allowed', 'denied')
+        ORDER BY created_at DESC, pact_id DESC
+        LIMIT $2`,
+      [buyers, OPEN_PACT_LIMIT],
+    ),
+  ]);
 
-  // 4. Query live pacts (state = 'funded' | 'paid' | 'allowed')
-  let livePacts: LivePactInfo[] = [];
-  if (agentAddresses.length > 0) {
-    const pactsRes = await pool.query<LivePactInfo>(
-      `SELECT pact_id, buyer, seller, resource_url, cap, state, mode
-       FROM pacts
-       WHERE buyer = ANY($1) AND state IN ('funded', 'paid', 'allowed')
-       ORDER BY created_at DESC`,
-      [agentAddresses]
-    );
-    livePacts = pactsRes.rows;
-  }
-
-  let totalBudgetNum = 0;
-  let fundedBudgetNum = 0;
-
-  for (const b of budgets) {
-    const amountNum = Number(b.amount || 0);
-    totalBudgetNum += amountNum;
-    if (b.status === "funded") {
-      fundedBudgetNum += amountNum;
-    }
-  }
-
+  const spent = new Map(spend.rows.map((r) => [r.address, r]));
+  const idle = [...labels.keys()].filter((a) => !spent.has(a));
+  const t = totals.rows[0];
   return {
-    principal: currentPrincipal,
-    allPrincipals,
-    agents,
-    budgets,
-    livePacts,
+    principal,
+    allPrincipals: principals.rows.map((r) => r.principal),
+    ...(principalAddress && principalAddress !== principal ? { unknownPrincipal: principalAddress } : {}),
+    agents: [
+      ...spend.rows.map((r) => ({ ...r, label: labels.get(r.address) ?? null })),
+      ...idle.map((address) => ({ address, label: labels.get(address) ?? null, pacts: 0, in_escrow: "0", to_seller: "0", to_buyer: "0" })),
+    ],
+    budgets: budgets.rows,
+    livePacts: live.rows,
     metrics: {
-      totalBudget: totalBudgetNum.toFixed(7),
-      fundedBudget: fundedBudgetNum.toFixed(7),
-      activeAgentsCount: agents.length,
-      livePactsCount: livePacts.length,
+      pacts: t?.pacts ?? 0,
+      openPacts: t?.open ?? 0,
+      inEscrow: t?.in_escrow ?? "0",
+      paidToSellers: t?.to_seller ?? "0",
+      returned: t?.to_buyer ?? "0",
     },
   };
 }
