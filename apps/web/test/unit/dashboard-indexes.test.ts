@@ -99,26 +99,32 @@ const tableOf = (sql: string) => /\bfrom\s+(\w+)/i.exec(sql)?.[1]!.toLowerCase()
  * One entry per query the dashboards and the collection page run, keyed by a fragment of its SQL that has
  * to still be there. `covered` is the index the measurement picked; `exempt` is a query that was measured
  * and left unindexed, with the phrase the migration header uses to explain why.
+ *
+ * P7-24 (2026-12-24, Postgres 16, 500 sellers / 10,000 agents / 60,000 pacts) replaced the seeded tables with
+ * indexed pacts. The two choosers rank every account by its latest pact, so they read the whole table: 13.8 ms
+ * for sellers, 12.7 ms for buyers. The per-account queries all used the index named here, under 1 ms each.
  */
 const LEDGER: { file: string; sql: string; covered?: string; exempt?: string }[] = [
   {
     file: "merchant.ts",
-    // The seller chooser reads the whole table to pick one, so only the sort is theirs to serve.
-    sql: "FROM sellers ORDER BY created_at ASC",
-    exempt: "sellers ORDER BY created_at",
+    // Ranks every seller by its last sale, so it reads all of `pacts` whatever is indexed.
+    sql: "FROM sellers s",
+    exempt: "P7-24",
   },
-  { file: "merchant.ts", sql: "FROM routes WHERE seller = $1", covered: "routes_seller_resource_url_key" },
-  { file: "merchant.ts", sql: "FROM pacts WHERE seller = $1", covered: "pacts_seller_state" },
+  { file: "merchant.ts", sql: "GROUP BY resource_url, mode", covered: "pacts_seller_state" },
   {
     file: "principal.ts",
-    sql: "SELECT DISTINCT principal FROM agents ORDER BY principal ASC",
-    exempt: "SELECT DISTINCT principal FROM agents",
+    // The same ranking for buyers.
+    sql: "FROM agents a",
+    exempt: "P7-24",
   },
   { file: "principal.ts", sql: "FROM agents WHERE principal = $1", covered: "agents_principal_created" },
   { file: "principal.ts", sql: "FROM budgets WHERE agent = ANY($1)", covered: "budgets_agent" },
+  { file: "principal.ts", sql: "SELECT buyer AS address", covered: "pacts_buyer_state" },
+  { file: "principal.ts", sql: "AS open,", covered: "pacts_buyer_state" },
   {
     file: "principal.ts",
-    sql: "WHERE buyer = ANY($1) AND state IN ('funded', 'paid', 'allowed')",
+    sql: "WHERE buyer = ANY($1) AND state IN ('funded', 'allowed', 'denied')",
     covered: "pacts_buyer_state",
   },
 ];

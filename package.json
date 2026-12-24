@@ -13,6 +13,7 @@
     "lint": "pnpm --filter web lint",
     "db:migrate": "node migrations/migrate.mjs",
     "db:seed": "node migrations/seed.mjs",
+    "db:unseed": "node migrations/unseed.mjs",
     "stack:up": "bash dev/stack/up.sh",
     "stack:demo": "bash dev/stack/demo.sh",
     "stack:dev": "bash dev/stack/dev.sh",

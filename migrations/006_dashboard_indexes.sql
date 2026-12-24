@@ -29,6 +29,10 @@
 --
 -- Measured and deliberately not indexed, so the next reader does not add these on instinct:
 --
+--   * P7-24, 2026-12-24: the seller and buyer choosers now rank every account by its latest pact. They read
+--     all of `pacts` by definition (13.8 and 12.7 ms at the sizes above, 12,000 buyers), and no index removes
+--     that. The two entries below about `sellers ORDER BY` and `SELECT DISTINCT principal` were the queries
+--     they replaced; `routes` is no longer read by a page.
 --   * `sellers ORDER BY created_at` — 0.144 -> 0.143 ms. The planner keeps the seq scan plus quicksort of
 --     500 rows with `create index on sellers (created_at)` present; forcing the index path costs 0.093 ms,
 --     which is the small margin the cost model is declining to pay in insert and vacuum cost for.

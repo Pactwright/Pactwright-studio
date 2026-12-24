@@ -37,7 +37,12 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           STELLAR_NETWORK: testnet
           STELLAR_RPC_URL: https://soroban-testnet.stellar.org
-          RECEIPT_ANCHOR_ID: ${{ secrets.RECEIPT_ANCHOR_ID }}
-          PACT_CONTRACT_ID: ${{ secrets.PACT_CONTRACT_ID }}
+          # Public testnet addresses, from Pactwright-contracts DEPLOYMENTS.md; not secrets.
+          PACT_CONTRACT_ID: CDUXJJUNYFILEYHE3LITANJEKCDFERNAABOSG75OWATFVM776BCMFEV6
+          RECEIPT_ANCHOR_ID: CCLPJIYCSZXAK5HQNVOBO634YGATAL7ASE6HZRFQLKB3TJHMK7NCEDXZ
+          # The anchorer's public account: its balance is readable without its key.
+          SPONSOR_ACCOUNT: GAKQTGNQFHVZDTPFW75J322QZYPSX7ULTFGEUFGDR5E4NFIHSSUVM4KZ
+          VERIFIER_URL: https://pactwright-verifier.vercel.app
+          # Optional. Only the test that anchors a batch signs anything; without the key it is skipped.
           ANCHORER_SECRET: ${{ secrets.ANCHORER_SECRET }}
         run: pnpm --filter web live:testnet

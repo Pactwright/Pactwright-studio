@@ -14,7 +14,7 @@ import { getPrincipalDashboardData } from "@/lib/principal";
 import MerchantDashboardPage from "@/app/(merchant)/merchant/page";
 import PrincipalViewPage from "@/app/(principal)/principal/page";
 
-const EMPTY_SELLERS = "No sellers are registered yet";
+const EMPTY_SELLERS = "Studio has not indexed a sale yet";
 
 describe("Merchant dashboard page (ROADMAP P7-10)", () => {
   beforeEach(() => {
@@ -46,7 +46,7 @@ describe("Principal view page (ROADMAP P7-11)", () => {
 
     const html = JSON.stringify(await PrincipalViewPage({ searchParams: Promise.resolve({}) }));
 
-    expect(html).toContain("No principals are registered yet");
+    expect(html).toContain("Studio has not indexed a purchase yet");
   });
 
   it("lets a database failure throw instead of rendering the empty state", async () => {

@@ -100,3 +100,11 @@ describe("ADR-026 exact-refund pacts are indexed after every sync, under their o
     expect(Number(/^ {4}timeout-minutes:\s*(\d+)/m.exec(body)![1])).toBeLessThan(5);
   });
 });
+
+describe("a failed call says why", () => {
+  it("prints the route's error body in every job, not just the status code", () => {
+    const calls = workflow.match(/^\s*curl .*$/gm) ?? [];
+    expect(calls).toHaveLength(5);
+    for (const call of calls) expect(call).toContain("--fail-with-body");
+  });
+});
