@@ -34,7 +34,8 @@
 > **Live on testnet: [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app).** It indexes the
 > `pact` contract, and anchors receipts on the deployed `ReceiptAnchor`. Syncs land hours apart, not every
 > 5 minutes ([Deploy](#deploy)); every proof verifies on-chain with `verify_receipt`. Testnet only, not
-> audited. The seller and agent-budget pages still show sample data. [What works today](#what-works-today) has the details.
+> audited. The seller and buyer dashboards read the same indexed pacts; there is no
+> sign-in yet. [What works today](#what-works-today) has the details.
 
 ## Overview
 
@@ -102,7 +103,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Status page | Working | [`/status`](apps/web/app/status/page.tsx): each health check's last result and its last 14 days, from the probe history `/api/ops/health` records. A day with no checks is shown as a gap, and a record older than 16 hours is called out of date |
 | Buyer statements | Working | `/statement/<address>` exports a buyer's or principal's pacts as CSV, or JSON with `?format=json`: amounts, state, and a link to each receipt's certificate. A principal's statement covers its agents |
 | Feeds | Working | Atom feeds of state changes: `/feed.xml`, `/seller/<address>/feed.xml` and `/pact/<id>/feed.xml`. Entry times are when Studio recorded the change, since events carry a ledger and no clock |
-| Merchant dashboard, principal view | Seeded data | No sign-in yet |
+| Merchant dashboard, principal view | Working | Built from indexed pacts: a seller or buyer appears after its first pact, and registering only adds a name. Escrow pacts show no resource address, because the contract does not record one. Agent budgets appear only where one is recorded, and nothing in Studio creates one yet. No sign-in yet |
 | Ops health probes | Working | All five probes are measured from their own source: sponsor balance, indexer lag, RPC retention and the anchoring backlog, the verifier error rate, and the sampled post-anchor verification. What each field means, and what a 503 says, is in [Ops health](#ops-health) |
 | Pollar Studio storefront template | Template | `templates/pollar-studio`, built with the public Pollar SDK only |
 | Hosted deployment | Testnet | [pactwright-studio.vercel.app](https://pactwright-studio.vercel.app) on Vercel. The [`studio-cron`](.github/workflows/studio-cron.yml) workflow drives syncs and hourly anchoring; the syncs that arrive are measured at 8.3 a day, not every 5 minutes ([Deploy](#deploy)) |
@@ -118,7 +119,7 @@ git clone https://github.com/Pactwright/Pactwright-studio.git && cd Pactwright-s
 pnpm install
 cp .env.example .env          # set DATABASE_URL, e.g. postgres://localhost:5432/pactwright
 pnpm db:migrate               # creates the schema
-pnpm db:seed                  # loads fixture pacts, receipts and accounts
+pnpm db:seed                  # loads fixture pacts, receipts and accounts (local only)
 ```
 
 To run everything on your own machine instead (Postgres, a private Stellar network with the contracts

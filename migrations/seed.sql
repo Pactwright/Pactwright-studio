@@ -16,7 +16,7 @@ on conflict (seller, resource_url) do nothing;
 
 -- 3. Test agent and budget
 insert into agents (address, principal, label) values
-  ('GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVWGS', 'GCPRINCIPALACCOUNT0000000000000000000000000000000000000000', 'Weather Scraper Agent')
+  ('GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVWGS', 'GAYMF6NPSFQ62GISPZDK23E6PRRIJFMO47NR2Z6UADDJZSOGHGHVKJGV', 'Weather Scraper Agent')
 on conflict (address) do nothing;
 
 insert into budgets (agent, amount, asset, status, gate) values

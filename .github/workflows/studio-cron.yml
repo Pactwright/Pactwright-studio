@@ -24,6 +24,8 @@ on:
 permissions:
   contents: read
 
+# Every call uses `--fail-with-body`: the routes answer an error with its reason, and `-f` alone threw that
+# away, so three weeks of red `exact-pacts` runs said "503" and nothing about why.
 jobs:
   # Sync and anchor hold separate locks. They shared one `concurrency.group` until now, which meant a
   # slow anchor run could sit on the lock while sync ticks went past it -- not the cause of the
@@ -52,7 +54,7 @@ jobs:
       # Free-tier services sleep; the first request wakes them, so allow a slow start.
       - name: Sync
         run: |
-          curl -fsS --retry 2 --retry-delay 15 --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/sync"
+          curl -sS --fail-with-body --retry 2 --retry-delay 15 --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/sync"
 
   anchor:
     needs: sync
@@ -76,7 +78,7 @@ jobs:
 
       - name: Anchor
         run: |
-          curl -fsS --retry 2 --retry-delay 20 --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/anchor"
+          curl -sS --fail-with-body --retry 2 --retry-delay 20 --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/anchor"
 
   # ADR-024: keep the pact contract alive and release escrow that is due. Hourly, after anchoring, with
   # its own lock. No retry: a keeper pass that half-ran is safer reported than repeated.
@@ -99,7 +101,7 @@ jobs:
 
       - name: Keep the contract alive and release what is due
         run: |
-          curl -fsS --max-time 150 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/keeper"
+          curl -sS --fail-with-body --max-time 150 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/keeper"
 
   # Webhooks (S-31): after every sync, queue the events it indexed and send what is due. Its own lock;
   # `always()` so deliveries already queued still go out when a sync fails. No retry here: a delivery that
@@ -123,7 +125,7 @@ jobs:
 
       - name: Queue and deliver webhooks
         run: |
-          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/webhooks/deliver"
+          curl -sS --fail-with-body --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/webhooks/deliver"
 
   # Exact-refund pacts (ADR-026): after every sync, read the facilitator's record and store what checks
   # out. Own lock; `always()` so a failed sync does not stop it; no retry (a skipped record stays skipped,
@@ -147,4 +149,4 @@ jobs:
 
       - name: Index exact-refund pacts
         run: |
-          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/exact-pacts"
+          curl -sS --fail-with-body --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$STUDIO_URL/api/exact-pacts"
