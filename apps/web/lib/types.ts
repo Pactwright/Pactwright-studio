@@ -1,5 +1,5 @@
 /**
- * Row types for migrations/001_core.sql. Amounts are decimal strings (numeric(30,7)).
+ * Row types for the tables in `migrations/`. Amounts are decimal strings (numeric(30,7)).
  * Keep in sync with @pactwright-kit/core schemas.ts and the SQL.
  */
 export type Mode = "exact-refund" | "escrow";
@@ -36,6 +36,7 @@ export interface PactEventRow {
   data: Record<string, unknown>;
 }
 
+/** Keyed by pact and milestone. Two pacts can share an envelope hash. */
 export interface VerdictRow {
   envelope_hash: string;
   pact_id: string;

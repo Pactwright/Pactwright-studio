@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-24 |
-| Progress | **50 / 54 tasks (93%)** |
+| Last updated | 2026-12-29 |
+| Progress | **51 / 55 tasks (93%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 32 | 28 | 88% |
+| Phase 5 — Studio MVP | 33 | 29 | 88% |
 | Phase 7 — v1 | 8 | 8 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 7 | 7 | 100% |
@@ -71,6 +71,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-31** Webhooks: a signed POST for every state change of an address's pacts, with retries and a delivery log — core · M · S-02 · `feat/webhooks` (2026-12-03)
 - [x] **S-32** Exact-refund pacts in Studio, from the facilitator's record, each id recomputed and each transfer read from Horizon — core · M · S-02, Kit K-30 · ADR-026 (Proposed) · `feat/exact-refund-pacts` (2026-12-03)
 - [x] **S-30** Live canary on `/status`: record each scheduled testnet pact and show the last live purchase — core · M · S-27, Kit K-27 · `feat/canary` (2026-12-03)
+- [x] **S-42** Two pacts with the same envelope hash both keep their verdict, and what the old key lost can be listed and restored — core · H · S-02, S-04 · studio#171 · `fix/verdicts-by-pact` (2026-12-29) · `verdicts` is keyed by pact and milestone (migration 011). `pnpm db:repair-verdicts` changes nothing without `--apply` and never touches an anchored receipt
 
 ## Phase 7 — v1
 
@@ -104,6 +105,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-29 | `fix/verdicts-by-pact` | S-42 (new, `[x]`) | `verdicts` had the envelope hash as its key, and two pacts with the same condition and files share that hash (Pactwright-Kit#421): the second verdict was skipped without a message and that pact's receipt was built without the hash, so its leaf was wrong. Migration 011 makes pact and milestone the key and keeps the hash as an indexed column; the Vercel build applies it before the new code goes live, and the old code works with it. A different verdict for a pact that has one is logged as an error. `db:repair-verdicts` lists the skipped verdicts and the receipts built without a hash, restores the verdicts and rebuilds pending receipts with `--apply`, and only lists anchored ones. Checked on Postgres 16 with rows the old code had broken. Progress 51/55. |
 | 2026-12-24 | `fix/live-jobs-and-real-dashboards` | P7-24 (new, `[x]`); S-04, S-10, S-32, XC-03 (status unchanged) | `live-verify` had failed every run since 2026-11-02 because it read the public contract ids from secrets nobody set; they are now plain values, and the sponsor balance is read from the anchorer's public account. The test that signs a batch still needs `ANCHORER_SECRET` and is skipped without it. `studio-cron` prints a route's error body: `exact-pacts` had answered 503 since 2026-12-03 because the hosted facilitator predates `GET /pactwright/exact-pacts` (fixed by a pin bump in Pactwright-Kit, live after its next deploy). Dashboards rebuilt on indexed pacts, and denied verdicts are counted from verdicts, not from pacts still in the `denied` state. |
 | 2026-12-23 | `docs/discord-link` | — (docs) | Replaced the old Discord invite with `https://discord.com/invite/CpgrrhPeC` everywhere it appears. Progress unchanged. |
 | 2026-12-23 | `chore/repo-audit-fixes` | S-01, S-10 (status unchanged) | The seed's second seller had a placeholder that is not a Stellar address, so `GET /api/pacts` broke its own OpenAPI pattern in `live-verify`; it is now a valid key. `synthetic-keepalive` runs the Node version in `.nvmrc`. Docs and the doctor's advice name the Kit packages by their `@pactwright-kit/` scope, and `docs/` links resolve. Progress unchanged. |

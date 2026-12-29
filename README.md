@@ -265,6 +265,17 @@ Scheduling lives in one place: `.github/workflows/studio-cron.yml` calls `/api/s
 DATABASE_URL="<hosted-postgres-url>" pnpm db:migrate
 ```
 
+A database that was indexed before migration 011 may have skipped verdicts: two pacts with the same condition
+and the same files share an envelope hash, and only the first was stored. This lists them, and the receipts
+that were built without their hash:
+
+```bash
+DATABASE_URL="<hosted-postgres-url>" pnpm db:repair-verdicts
+```
+
+It changes nothing until you add `--apply`. Then it stores the verdicts and rebuilds the receipts that are
+still pending. Receipts that are already anchored are only listed.
+
 ### Ops health
 
 `GET /api/ops/health` answers `200` when every probe cleared its threshold and `503` when any did not, so a monitor can act on the status code alone. The body has four fields:
