@@ -95,4 +95,5 @@ All pull requests—especially external submissions—are scanned by automated f
    - Fork PRs modifying files in `.github/workflows/` or deployment configs (`vercel.json`) are quarantined and require explicit review from `@mallison031`.
 5. **Dependency Supply Chain**:
    - Lockfiles must be frozen (`cargo --locked`, `pnpm --frozen-lockfile`). No direct unvetted `git://` or `http://` package dependencies.
+   - Packages with a published high or critical advisory fail the check. One without a fixed version can be accepted until a date in `scripts/audit-dependencies.mjs`.
 

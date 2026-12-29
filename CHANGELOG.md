@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- `vite` 8.3.8 and `axios` 1.22.0, which fix three published vulnerabilities. CI now fails when an installed package has a high or critical advisory; one without a fixed version can be accepted until a date in `scripts/audit-dependencies.mjs` (S-44).
 - Health alerts no longer wait for someone to open the health page: the new `studio-health` workflow opens `/api/ops/health` and asks for one run an hour. An alert that did not arrive is sent again at the next check until it does (migration 012). The message now shows up in Slack and Discord, which refused the old body. `studio-cron` can be started by hand again (S-43).
 - Two pacts whose verdicts have the same envelope hash both keep their verdict, and both get a receipt with the hash in it: `verdicts` is keyed by pact and milestone (migration 011, which the Vercel build applies). `pnpm db:repair-verdicts` lists what the old key lost and restores it with `--apply`; anchored receipts are never changed (S-42).
 - The merchant dashboard and principal view are built from indexed pacts, not seeded tables: a seller or buyer appears after its first pact. `pnpm db:unseed` removes sample rows from a database that was seeded (P7-24).
