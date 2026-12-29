@@ -7,7 +7,7 @@
 import { db } from "@/lib/db";
 import type { Mode, PactState } from "@/lib/types";
 
-/** How many accounts the chooser offers, most recent purchase first. */
+/** How many accounts the chooser offers: those that have paid a seller first, then by most recent purchase. */
 export const PRINCIPAL_LIMIT = 50;
 export const OPEN_PACT_LIMIT = 100;
 
@@ -53,14 +53,15 @@ export interface PrincipalDashboardData {
 export async function getPrincipalDashboardData(principalAddress?: string): Promise<PrincipalDashboardData | null> {
   const pool = db();
 
-  // The requested account sorts first, so the limit can never hide it.
+  // The requested account sorts first, so the limit can never hide it. With none requested, the page opens on
+  // an account that has paid a seller: the newest purchase is often still in escrow and shows only zeros.
   const principals = await pool.query<{ principal: string }>(
     `SELECT principal
-       FROM (SELECT coalesce(a.principal, p.buyer) AS principal, p.last_buy
+       FROM (SELECT coalesce(a.principal, p.buyer) AS principal, p.last_buy, p.paid
                FROM agents a
-               FULL JOIN (SELECT buyer, max(created_at) AS last_buy FROM pacts GROUP BY buyer) p ON p.buyer = a.address) x
+               FULL JOIN (SELECT buyer, max(created_at) AS last_buy, sum(to_seller) > 0 AS paid FROM pacts GROUP BY buyer) p ON p.buyer = a.address) x
       GROUP BY principal
-      ORDER BY principal IS NOT DISTINCT FROM $1 DESC, max(last_buy) DESC NULLS LAST, principal
+      ORDER BY principal IS NOT DISTINCT FROM $1 DESC, coalesce(bool_or(paid), false) DESC, max(last_buy) DESC NULLS LAST, principal
       LIMIT $2`,
     [principalAddress ?? null, PRINCIPAL_LIMIT],
   );

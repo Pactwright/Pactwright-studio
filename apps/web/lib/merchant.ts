@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { readStats, type Stats } from "@/lib/stats";
 import type { Mode } from "@/lib/types";
 
-/** How many sellers the chooser offers, most recent sale first. */
+/** How many sellers the chooser offers: those that have been paid first, then by most recent sale. */
 export const SELLER_LIMIT = 50;
 export const RESOURCE_LIMIT = 100;
 
@@ -41,12 +41,13 @@ export interface MerchantDashboardData {
 export async function getMerchantDashboardData(sellerAddress?: string): Promise<MerchantDashboardData | null> {
   const pool = db();
 
-  // The requested seller sorts first, so the limit can never hide it.
+  // The requested seller sorts first, so the limit can never hide it. With none requested, the page opens on
+  // a seller that has been paid: the newest sale is often still in escrow and shows only zeros.
   const sellers = await pool.query<SellerInfo>(
     `SELECT coalesce(s.address, p.seller) AS address, s.name
        FROM sellers s
-       FULL JOIN (SELECT seller, max(created_at) AS last_sale FROM pacts GROUP BY seller) p ON p.seller = s.address
-      ORDER BY coalesce(s.address, p.seller) IS NOT DISTINCT FROM $1 DESC, p.last_sale DESC NULLS LAST, 1
+       FULL JOIN (SELECT seller, max(created_at) AS last_sale, sum(to_seller) > 0 AS paid FROM pacts GROUP BY seller) p ON p.seller = s.address
+      ORDER BY coalesce(s.address, p.seller) IS NOT DISTINCT FROM $1 DESC, coalesce(p.paid, false) DESC, p.last_sale DESC NULLS LAST, 1
       LIMIT $2`,
     [sellerAddress ?? null, SELLER_LIMIT],
   );

@@ -20,6 +20,9 @@ export default async function Home() {
     // Database unavailable: the ledger says so below.
   }
 
+  // Loaded only when a demo account is set, so the home page doesn't pull in the Stellar SDK to learn there is none.
+  const playgroundReady = process.env.DEMO_BUYER_SECRET ? (await import("@/lib/demo")).demoConfig().kind === "ready" : false;
+
   const settled = recent?.filter((p) => p.state === "settled" || p.state === "paid" || p.state === "released").length ?? 0;
   const refunded = recent?.filter((p) => p.state === "refunded" || p.state === "denied").length ?? 0;
   const open = (recent?.length ?? 0) - settled - refunded;
@@ -113,8 +116,12 @@ export default async function Home() {
         </div>
         <Simulator />
         <p className="prose">
-          The simulator is a model. To see the contract itself do it, <a href="/try">open a real pact on the test
-          network</a>.
+          The simulator is a model.{" "}
+          {playgroundReady ? (
+            <>To see the contract itself do it, <a href="/try">open a real pact on the test network</a>.</>
+          ) : (
+            <>To see what the contract itself has done, <a href="/pacts">browse the real pacts on the ledger</a>.</>
+          )}
         </p>
       </section>
 

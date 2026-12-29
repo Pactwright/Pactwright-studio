@@ -113,8 +113,14 @@ test.describe("Playground (ADR-023)", () => {
     await expect(page.getByTestId("try-off").getByRole("link", { name: "simulator" })).toHaveAttribute("href", "/#simulator");
   });
 
-  test("the home page links to it from the simulator", async ({ page }) => {
+  test("the home page links to it from the simulator only when it is set up", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#simulator").getByRole("link", { name: /open a real pact/ })).toHaveAttribute("href", "/try");
+    const simulator = page.locator("#simulator");
+    if (process.env.DEMO_BUYER_SECRET) {
+      await expect(simulator.getByRole("link", { name: /open a real pact/ })).toHaveAttribute("href", "/try");
+    } else {
+      await expect(simulator.getByRole("link", { name: /browse the real pacts/ })).toHaveAttribute("href", "/pacts");
+      await expect(page.locator('a[href="/try"]')).toHaveCount(0);
+    }
   });
 });

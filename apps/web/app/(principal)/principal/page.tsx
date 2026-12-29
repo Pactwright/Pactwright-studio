@@ -35,7 +35,7 @@ export default async function PrincipalViewPage({
         <p className="prose">What this account and its agents have spent through Pactwright, and the pacts open right now.</p>
         {unknownPrincipal && (
           <p className="notice" role="note">
-            Studio has no purchase or agent for the account you asked for, so this is the most recent buyer instead.
+            Studio has no purchase or agent for the account you asked for, so this is another buyer instead.
           </p>
         )}
         <p className="actions">

@@ -41,7 +41,7 @@ export default async function MerchantDashboardPage({
         </p>
         {unknownSeller && (
           <p className="notice" role="note">
-            Studio has no sale or registration for the account you asked for, so this is the most recent seller instead.
+            Studio has no sale or registration for the account you asked for, so this is another seller instead.
           </p>
         )}
         <p className="actions">
