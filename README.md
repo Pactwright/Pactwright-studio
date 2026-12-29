@@ -147,7 +147,7 @@ deployed, and the verifier), use the local stack: `pnpm stack:up`, then `pnpm st
 | `CRON_SECRET` | Protects `/api/sync` and `/api/anchor` |
 | `DEMO_BUYER_SECRET`, `DEMO_SELLER_ADDRESS` | Optional, test networks only. Turns on `/try`: the secret of a funded demo account with test USDC, and the account named as seller. The demo account must hold nothing else and must not be the anchorer |
 | `STUDIO_PUBLIC_URL` | Optional. The public origin used for absolute links in feeds and the badge embed snippet; defaults to the request's own origin |
-| `OPS_ALERT_WEBHOOK` | External webhook endpoint for delivering CRITICAL ops alerts (Slack/Discord/JSON) |
+| `OPS_ALERT_WEBHOOK` | Where the health check sends its alerts: a Slack or Discord webhook, or any address that takes JSON. Without it nobody is alerted ([Ops health](#ops-health)) |
 | `PROBE_MIN_SPONSOR_BALANCE_XLM` | Minimum XLM balance threshold for sponsor account (default: 10) |
 | `PROBE_MAX_INDEXER_LAG_SECONDS` | Optional wall-clock lag threshold in seconds; when set it is checked in addition to the ledger threshold. Unset by default |
 | `PROBE_MAX_INDEXER_LAG_LEDGERS` | Optional override for indexer lag ledger threshold |
@@ -253,17 +253,28 @@ The schedule arrives far less often than the workflow asks. Measured on 2026-11-
 The workflow's configuration is not the cause. The other scheduled workflow in this repo, `synthetic-keepalive.yml`, asks for `*/10 * * * *`, uses a different lock with `cancel-in-progress: true`, and arrives at 4.1 runs a day, so the shortfall is in the account's schedule delivery. Sync and anchor hold separate concurrency locks, so a slow anchor cannot sit on the lock a sync tick needs. The indexer-lag alert in [`apps/web/lib/ops/monitoring.ts`](apps/web/lib/ops/monitoring.ts) is derived from the gap that is delivered, not from the 5 minutes the file asks for.
 
 1. `vercel link` from the repository root, choosing `apps/web` as the root directory, then `vercel deploy --prod`.
-2. Set the Production environment variables (`vercel env add <NAME> production`): `DATABASE_URL`, `ANCHORER_SECRET` (the `ReceiptAnchor` admin key, testnet only), `RECEIPT_ANCHOR_ID`, `PACT_CONTRACT_ID`, `INDEX_START_LEDGER`, `REFUND_VAULT_IDS`, `STELLAR_NETWORK`, `NEXT_PUBLIC_STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL`, `VERIFIER_URL`, `FACILITATOR_URL`, and `CRON_SECRET` (also set as a repository secret for the `studio-cron` workflow).
+2. Set the Production environment variables (`vercel env add <NAME> production`): `DATABASE_URL`, `ANCHORER_SECRET` (the `ReceiptAnchor` admin key, testnet only), `RECEIPT_ANCHOR_ID`, `PACT_CONTRACT_ID`, `INDEX_START_LEDGER`, `REFUND_VAULT_IDS`, `STELLAR_NETWORK`, `NEXT_PUBLIC_STELLAR_NETWORK`, `STELLAR_NETWORK_PASSPHRASE`, `STELLAR_RPC_URL`, `VERIFIER_URL`, `FACILITATOR_URL`, `OPS_ALERT_WEBHOOK`, and `CRON_SECRET` (also set as a repository secret for the `studio-cron` workflow).
 3. Check `/api/ops/health`: it reports every XC-03 signal, namely sponsor balance, indexer lag (must stay
    under 11394 ledgers, about 15.8 h: twice the worst measured sync gap, capped at 50% of RPC retention),
    pending certificates and the verifier error rate. A signal it cannot measure is listed as an alert,
    never as a pass, so an unreadable verifier or a missing `VERIFIER_URL` shows up as a 503, not an all-clear.
 
-Scheduling lives in one place: `.github/workflows/studio-cron.yml` calls `/api/sync` and `/api/anchor` with the `CRON_SECRET` bearer token. `apps/web/vercel.json` deliberately has no `crons`, so there is no second, silently-dead set of schedules next to the real ones.
+Scheduling lives in one place, GitHub Actions. `.github/workflows/studio-cron.yml` calls `/api/sync` and `/api/anchor` with the `CRON_SECRET` bearer token; either job can also be started by hand. `.github/workflows/studio-health.yml` opens `/api/ops/health` and asks for one run an hour. It needs only `STUDIO_URL`, and the run fails when something is unhealthy or Studio doesn't answer. `apps/web/vercel.json` deliberately has no `crons`, so there is no second, silently-dead set of schedules next to the real ones.
 
 ```bash
 DATABASE_URL="<hosted-postgres-url>" pnpm db:migrate
 ```
+
+A database that was indexed before migration 011 may have skipped verdicts: two pacts with the same condition
+and the same files share an envelope hash, and only the first was stored. This lists them, and the receipts
+that were built without their hash:
+
+```bash
+DATABASE_URL="<hosted-postgres-url>" pnpm db:repair-verdicts
+```
+
+It changes nothing until you add `--apply`. Then it stores the verdicts and rebuilds the receipts that are
+still pending. Receipts that are already anchored are only listed.
 
 ### Ops health
 
@@ -287,7 +298,7 @@ Each probe in `probes` carries:
 | `configSource` | Where that threshold came from: `default:…`, `env:<VAR>`, `derived:…`, `explicit:argument`, `on-chain:…`, or `unmeasured`. |
 | `alert` | The message the probe contributes to `alerts` when it fails; absent when it passes. |
 | `unhealthySince` | On a failing probe: when this run of failures began, from the probe history. |
-| `alertCount` | On a failing probe: how many runs this streak holds. The alert webhook is delivered when it is 1, so a signal that stays broken is not re-notified every tick. |
+| `alertCount` | On a failing probe: how many checks in a row have failed, this one included. |
 
 The five signals, each with the unit its `value` is in, the threshold it uses when nothing overrides it, and the variable that overrides it:
 
@@ -302,6 +313,8 @@ The five signals, each with the unit its `value` is in, the threshold it uses wh
 `metrics` reports the raw readings those thresholds were applied to: `sponsorBalanceXlm`, `indexerLagLedgers`, `rpcRetentionLedgers`, `indexerLagSeconds`, `pendingCertificatesCount`, `verifierTotalRequests`, `verifierErrorRequests`. A signal whose source could not be read contributes no key at all, so `metrics` can be shorter than the probe list.
 
 The 503 rule: a probe that cannot be measured is an alert, never a pass. Every signal comes from its own source: the RPC's `getHealth` for lag and retention, `count(*) FROM receipts WHERE batch_id IS NULL` for the backlog, the sponsor account's own ledger entry for its balance, `GET <VERIFIER_URL>/health` for the verifier's counters, and the anchorer's post-anchor `ReceiptAnchor.verify_receipt` call for the sampled check. When one of those is unreachable, `evaluateSystemHealth` does not drop the signal and answer 200 with what it did get; it adds a probe with `ok: false`, `configSource: "unmeasured"`, no `value`, and an alert that names the reason it failed (`CRITICAL: verifier_error_rate could not be measured (VERIFIER_URL is not set); its threshold was not checked.`), which makes the whole report unhealthy and the response 503. A deployment where nothing at all could be measured answers 503 with `probes: []` and one CRITICAL alert rather than an empty all-clear. `anchor_verification` is the exception: it is only listed when a post-anchor failure has actually been recorded, so a healthy deployment reports four probes, not five.
+
+The check itself sends the alerts, so one goes out only when something opens this address: `studio-health.yml`, a monitor or a person. When a signal begins to fail, the check sends one message to `OPS_ALERT_WEBHOOK`. If it doesn't arrive, the next check sends it again. Once it has arrived, that signal is quiet until it has recovered and fails again. The body is the whole report, plus the message as `text` for Slack and as `content` for Discord. While the database is unreachable nothing can be remembered, so every check sends the alert. Without `OPS_ALERT_WEBHOOK` the server log says at each check that nobody is alerted.
 
 ## Community
 

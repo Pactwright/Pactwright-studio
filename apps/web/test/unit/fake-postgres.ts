@@ -67,6 +67,13 @@ export interface PactRow {
   to_seller: string;
   to_buyer: string;
 }
+export interface VerdictRow {
+  pact_id: string;
+  milestone: string;
+  envelope_hash: string;
+  verdict: string;
+  amount: string;
+}
 export interface DeferredRow {
   id: number;
   source: string;
@@ -81,8 +88,10 @@ export interface DeferredRow {
 export class FakePostgres {
   pacts = new Map<string, PactRow>();
   pactEvents = new Set<string>(); // tx_hash|stage|pact_id, the unique key
-  verdicts = new Map<string, { pact_id: string; milestone: string }>();
+  verdicts = new Map<string, VerdictRow>(); // pact_id|milestone, the primary key since migration 011
   receipts = new Set<string>();
+  /** What each receipt was stored with, by leaf. */
+  receiptInputs = new Map<string, { pact_id: string; envelope_hash: string | null }>();
   cursors = new Map<string, number>();
   deferred: DeferredRow[] = [];
 
@@ -97,6 +106,7 @@ export class FakePostgres {
       pactEvents: new Set(this.pactEvents),
       verdicts: new Map(this.verdicts),
       receipts: new Set(this.receipts),
+      receiptInputs: new Map(this.receiptInputs),
       cursors: new Map(this.cursors),
       deferred: this.deferred.map((r) => ({ ...r })),
       nextDeferredId: this.nextDeferredId,
@@ -208,19 +218,38 @@ export class FakePostgres {
     }
 
     if (sql.includes("INSERT INTO verdicts")) {
-      const [envelope_hash, pact_id] = [p[0] as string, p[1] as string];
-      if (!this.verdicts.has(envelope_hash)) this.verdicts.set(envelope_hash, { pact_id, milestone: "delivery" });
+      const [envelope_hash, pact_id, verdict, amount] = p.slice(0, 4) as unknown as string[];
+      const milestone = "delivery";
+      const key = `${pact_id}|${milestone}`;
+      const target = /ON CONFLICT\s*\(([^)]*)\)/.exec(sql)?.[1];
+      if (target !== undefined && target !== "pact_id, milestone") {
+        throw new Error("there is no unique or exclusion constraint matching the ON CONFLICT specification");
+      }
+      if (!envelope_hash) throw new Error('null value in column "envelope_hash" of relation "verdicts" violates not-null constraint');
+      if (!this.pacts.has(pact_id)) {
+        throw new Error('insert or update on table "verdicts" violates foreign key constraint "verdicts_pact_id_fkey"');
+      }
+      if (this.verdicts.has(key)) {
+        if (!sql.includes("ON CONFLICT")) throw new Error('duplicate key value violates unique constraint "verdicts_pkey"');
+        return none; // Skipped, and reported as skipped. Answering "one row" here is what hid #171.
+      }
+      this.verdicts.set(key, { pact_id, milestone, envelope_hash, verdict, amount });
       return rows([{}]);
     }
     if (sql.includes("SELECT envelope_hash FROM verdicts")) {
       const pact_id = p[0] as string;
-      return rows([...this.verdicts].filter(([, v]) => v.pact_id === pact_id).map(([k]) => ({ envelope_hash: k })));
+      return rows([...this.verdicts.values()].filter((v) => v.pact_id === pact_id).map((v) => ({ envelope_hash: v.envelope_hash })));
+    }
+    if (sql.includes("AS envelope_hash, verdict, amount::text AS amount FROM verdicts")) {
+      const row = this.verdicts.get(`${p[0] as string}|delivery`);
+      return rows(row ? [{ envelope_hash: row.envelope_hash, verdict: row.verdict, amount: row.amount }] : []);
     }
 
     if (sql.includes("INSERT INTO receipts")) {
       const leaf = p[0] as string;
       if (this.receipts.has(leaf)) return none;
       this.receipts.add(leaf);
+      this.receiptInputs.set(leaf, { pact_id: p[1] as string, envelope_hash: p[5] as string | null });
       return rows([{}]);
     }
 
@@ -232,6 +261,7 @@ export class FakePostgres {
     this.pactEvents = s.pactEvents;
     this.verdicts = s.verdicts;
     this.receipts = s.receipts;
+    this.receiptInputs = s.receiptInputs;
     this.cursors = s.cursors;
     this.deferred = s.deferred;
     this.nextDeferredId = s.nextDeferredId;
