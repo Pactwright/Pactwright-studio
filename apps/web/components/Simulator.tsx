@@ -115,6 +115,9 @@ const SCENARIO_KEYS: ScenarioKey[] = ["full", "partial", "denied", "timeout"];
 export function Simulator() {
   const [active, setActive] = useState<ScenarioKey>("full");
   const s = SCENARIOS[active];
+  // The simulated pact is not on the ledger, so the link goes to real pacts that ended the same way.
+  // Escrow that returns to the buyer after silence, or after a denial, ends as `released`.
+  const ledgerState = s.state === "settled" ? "settled" : "released";
 
   return (
     <div className="sim-stage" aria-label="Interactive Settlement Simulator">
@@ -202,7 +205,7 @@ export function Simulator() {
 
         <div className="sim-footer">
           <code className="mono">{s.hashMeta}</code>
-          <Link href={`/pact/${SAMPLE_PACT_ID}`}>Inspect sample pact in Explorer &rarr;</Link>
+          <Link href={`/pacts?state=${ledgerState}`}>See real {ledgerState} pacts &rarr;</Link>
         </div>
       </div>
     </div>

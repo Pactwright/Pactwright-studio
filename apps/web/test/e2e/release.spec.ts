@@ -124,3 +124,17 @@ test.describe("Playground (ADR-023)", () => {
     }
   });
 });
+
+test.describe("Simulator", () => {
+  test("links to real pacts that ended the way the scenario does", async ({ page }) => {
+    await page.goto("/");
+    const simulator = page.locator("#simulator");
+    for (const [tab, state] of [[/Full Delivery/, "settled"], [/Partial/, "settled"], [/Hallucinated/, "released"], [/Timeout/, "released"]] as const) {
+      await simulator.getByRole("tab", { name: tab }).click();
+      await expect(simulator.getByRole("link", { name: `See real ${state} pacts` })).toHaveAttribute("href", `/pacts?state=${state}`);
+    }
+    await simulator.getByRole("link", { name: "See real released pacts" }).click();
+    await expect(page).toHaveURL(/\/pacts\?state=released$/);
+    await expect(page.locator('a[href^="/pact/"]').first()).toBeVisible();
+  });
+});
