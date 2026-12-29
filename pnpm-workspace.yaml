@@ -1,2 +1,8 @@
 packages:
   - "apps/*"
+
+# The Stellar SDK asks for exactly axios 1.20.0, its newest release (17.5.0) included, and that version has two
+# published vulnerabilities (GHSA-6746-99mh-37fc and GHSA-26pv-57r2-4g6r). Remove this once the SDK asks for
+# 1.22.0 or newer. ROADMAP S-44.
+overrides:
+  "@stellar/stellar-sdk>axios": "1.22.0"

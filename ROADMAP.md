@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-24 |
-| Progress | **50 / 54 tasks (93%)** |
+| Last updated | 2026-12-29 |
+| Progress | **51 / 55 tasks (93%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 32 | 28 | 88% |
+| Phase 5 — Studio MVP | 33 | 29 | 88% |
 | Phase 7 — v1 | 8 | 8 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 7 | 7 | 100% |
@@ -71,6 +71,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-31** Webhooks: a signed POST for every state change of an address's pacts, with retries and a delivery log — core · M · S-02 · `feat/webhooks` (2026-12-03)
 - [x] **S-32** Exact-refund pacts in Studio, from the facilitator's record, each id recomputed and each transfer read from Horizon — core · M · S-02, Kit K-30 · ADR-026 (Proposed) · `feat/exact-refund-pacts` (2026-12-03)
 - [x] **S-30** Live canary on `/status`: record each scheduled testnet pact and show the last live purchase — core · M · S-27, Kit K-27 · `feat/canary` (2026-12-03)
+- [x] **S-44** `vite` and `axios` without known vulnerabilities, and CI fails on a high or critical advisory — core · T · studio#173 · `chore/update-vite-axios` (2026-12-29) · The `axios` override in `pnpm-workspace.yaml` can go once the Stellar SDK asks for 1.22.0 or newer
 
 ## Phase 7 — v1
 
@@ -104,6 +105,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-29 | `chore/update-vite-axios` | S-44 (new, `[x]`) | The lockfile had `vite` 8.3.5 (critical advisory) and `axios` 1.20.0 (one high, one moderate), and nothing in CI looked for advisories. `vite` is 8.3.8 now, inside the range `vitest` allows. The Stellar SDK pins `axios` 1.20.0 exactly, its newest release included, so an override sets 1.22.0 for it; the SDK's RPC calls, errors and redirects came out the same with both versions against a local server. `pr-malware-guard` runs `pnpm audit` and fails on high and critical advisories. An advisory without a fix can be accepted with a reason and an end date; when the advisory service doesn't answer, the step says so and passes. Progress 51/55. |
 | 2026-12-24 | `fix/live-jobs-and-real-dashboards` | P7-24 (new, `[x]`); S-04, S-10, S-32, XC-03 (status unchanged) | `live-verify` had failed every run since 2026-11-02 because it read the public contract ids from secrets nobody set; they are now plain values, and the sponsor balance is read from the anchorer's public account. The test that signs a batch still needs `ANCHORER_SECRET` and is skipped without it. `studio-cron` prints a route's error body: `exact-pacts` had answered 503 since 2026-12-03 because the hosted facilitator predates `GET /pactwright/exact-pacts` (fixed by a pin bump in Pactwright-Kit, live after its next deploy). Dashboards rebuilt on indexed pacts, and denied verdicts are counted from verdicts, not from pacts still in the `denied` state. |
 | 2026-12-23 | `docs/discord-link` | — (docs) | Replaced the old Discord invite with `https://discord.com/invite/CpgrrhPeC` everywhere it appears. Progress unchanged. |
 | 2026-12-23 | `chore/repo-audit-fixes` | S-01, S-10 (status unchanged) | The seed's second seller had a placeholder that is not a Stellar address, so `GET /api/pacts` broke its own OpenAPI pattern in `live-verify`; it is now a valid key. `synthetic-keepalive` runs the Node version in `.nvmrc`. Docs and the doctor's advice name the Kit packages by their `@pactwright-kit/` scope, and `docs/` links resolve. Progress unchanged. |

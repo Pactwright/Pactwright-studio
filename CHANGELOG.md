@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Versioning follows SemV
 pre-1.0 minor versions may contain breaking changes.
 
 ## [Unreleased]
+- `vite` 8.3.8 and `axios` 1.22.0, which fix three published vulnerabilities. CI now fails when an installed package has a high or critical advisory; one without a fixed version can be accepted until a date in `scripts/audit-dependencies.mjs` (S-44).
 - The merchant dashboard and principal view are built from indexed pacts, not seeded tables: a seller or buyer appears after its first pact. `pnpm db:unseed` removes sample rows from a database that was seeded (P7-24).
 - `live-verify` runs against testnet without secrets, and `studio-cron` prints why a route failed.
 - Exact-refund pact ids are recomputed with the contract binding from ADR-027 (audit H-02): `pactIdOf` takes the contract first, and Studio derives the USDC SAC from its trusted issuer and refuses records naming another token.
