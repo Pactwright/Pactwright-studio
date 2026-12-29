@@ -131,6 +131,7 @@ test.describe("Simulator", () => {
     const simulator = page.locator("#simulator");
     for (const [tab, state] of [[/Full Delivery/, "settled"], [/Partial/, "settled"], [/Hallucinated/, "released"], [/Timeout/, "released"]] as const) {
       await simulator.getByRole("tab", { name: tab }).click();
+      await expect(simulator.locator(".sim-footer")).toContainText("Example, not a real transaction: Stellar Ledger #");
       await expect(simulator.getByRole("link", { name: `See real ${state} pacts` })).toHaveAttribute("href", `/pacts?state=${state}`);
     }
     await simulator.getByRole("link", { name: "See real released pacts" }).click();
