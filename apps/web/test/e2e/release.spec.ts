@@ -113,8 +113,28 @@ test.describe("Playground (ADR-023)", () => {
     await expect(page.getByTestId("try-off").getByRole("link", { name: "simulator" })).toHaveAttribute("href", "/#simulator");
   });
 
-  test("the home page links to it from the simulator", async ({ page }) => {
+  test("the home page links to it from the simulator only when it is set up", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#simulator").getByRole("link", { name: /open a real pact/ })).toHaveAttribute("href", "/try");
+    const simulator = page.locator("#simulator");
+    if (process.env.DEMO_BUYER_SECRET) {
+      await expect(simulator.getByRole("link", { name: /open a real pact/ })).toHaveAttribute("href", "/try");
+    } else {
+      await expect(simulator.getByRole("link", { name: /browse the real pacts/ })).toHaveAttribute("href", "/pacts");
+      await expect(page.locator('a[href="/try"]')).toHaveCount(0);
+    }
+  });
+});
+
+test.describe("Simulator", () => {
+  test("links to real pacts that ended the way the scenario does", async ({ page }) => {
+    await page.goto("/");
+    const simulator = page.locator("#simulator");
+    for (const [tab, state] of [[/Full Delivery/, "settled"], [/Partial/, "settled"], [/Hallucinated/, "released"], [/Timeout/, "released"]] as const) {
+      await simulator.getByRole("tab", { name: tab }).click();
+      await expect(simulator.getByRole("link", { name: `See real ${state} pacts` })).toHaveAttribute("href", `/pacts?state=${state}`);
+    }
+    await simulator.getByRole("link", { name: "See real released pacts" }).click();
+    await expect(page).toHaveURL(/\/pacts\?state=released$/);
+    await expect(page.locator('a[href^="/pact/"]').first()).toBeVisible();
   });
 });
