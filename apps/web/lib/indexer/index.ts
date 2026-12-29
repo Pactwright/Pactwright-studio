@@ -65,6 +65,36 @@ async function deferEvent(client: PoolClient, ev: DecodedEvent): Promise<void> {
   );
 }
 
+/**
+ * Stores a pact's verdict (S-42). The key is the pact and the milestone: pacts with the same condition and
+ * the same files share an envelope hash, and each needs its own row for its receipt.
+ *
+ * An event that was already indexed returns before this, so a row that is already here was written from
+ * another event. The same verdict again is fine. A different one is not stored, because the contract allows
+ * one verdict per pact and a receipt may already rest on the first; it is logged for someone to look at.
+ */
+async function storeVerdict(client: PoolClient, ev: DecodedEvent): Promise<void> {
+  const amount = stroopsToDecimal(ev.amount!);
+  const inserted = await client.query(
+    `INSERT INTO verdicts (envelope_hash, pact_id, milestone, verdict, amount, envelope, attested)
+     VALUES ($1, $2, 'delivery', $3, $4, $5, true) ON CONFLICT (pact_id, milestone) DO NOTHING`,
+    [ev.envelopeHash, ev.pactId, ev.verdict, amount, JSON.stringify(ev.data)],
+  );
+  if (inserted.rowCount !== 0) return;
+
+  const found = await client.query<{ envelope_hash: string; verdict: string; amount: string | null }>(
+    "SELECT trim(envelope_hash) AS envelope_hash, verdict, amount::text AS amount FROM verdicts WHERE pact_id = $1 AND milestone = 'delivery'",
+    [ev.pactId],
+  );
+  const stored = found.rows[0];
+  if (stored?.envelope_hash === ev.envelopeHash && stored?.verdict === ev.verdict && stored?.amount === amount) return;
+  console.error(
+    `indexer: pact ${ev.pactId} already has a different verdict; the one in tx ${ev.txHash} (ledger ${ev.ledger}) was not stored. ` +
+      `Stored: ${stored?.verdict} ${stored?.amount}, envelope ${stored?.envelope_hash}. ` +
+      `New: ${ev.verdict} ${amount}, envelope ${ev.envelopeHash}.`,
+  );
+}
+
 async function persistOne(client: PoolClient, ev: DecodedEvent): Promise<PersistOutcome> {
   if (ev.stage === "opened") {
     await client.query(
@@ -89,13 +119,7 @@ async function persistOne(client: PoolClient, ev: DecodedEvent): Promise<Persist
   );
   if (inserted.rowCount === 0) return "written"; // already indexed
 
-  if (ev.stage === "verdict") {
-    await client.query(
-      `INSERT INTO verdicts (envelope_hash, pact_id, milestone, verdict, amount, envelope, attested)
-       VALUES ($1, $2, 'delivery', $3, $4, $5, true) ON CONFLICT DO NOTHING`,
-      [ev.envelopeHash, ev.pactId, ev.verdict, stroopsToDecimal(ev.amount!), JSON.stringify(ev.data)],
-    );
-  }
+  if (ev.stage === "verdict") await storeVerdict(client, ev);
 
   if (ev.pactState && ev.stage !== "opened") {
     const refund = ev.stage === "refunded";

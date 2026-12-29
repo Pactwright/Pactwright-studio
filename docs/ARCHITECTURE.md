@@ -444,7 +444,7 @@ create table pact_events (
 );
 
 create table verdicts (
-  envelope_hash   char(64) primary key,
+  envelope_hash   char(64) not null,  -- not unique: pacts with the same condition and files share it
   pact_id         char(64) not null references pacts(pact_id),
   milestone       text not null,      -- 'delivery' | 'dispute-<n>'
   verdict         text not null check (verdict in ('ALLOW','DENY')),
@@ -452,8 +452,9 @@ create table verdicts (
   envelope        jsonb not null,     -- Witness verdict-v1, evidence refs inside
   attested        boolean not null default false,
   created_at      timestamptz not null default now(),
-  unique (pact_id, milestone)
+  primary key (pact_id, milestone)
 );
+create index verdicts_envelope_hash on verdicts (envelope_hash);
 
 create table receipt_batches (
   batch_id        bigint primary key,
