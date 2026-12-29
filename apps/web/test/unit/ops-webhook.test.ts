@@ -51,7 +51,35 @@ describe("deliverAlertWebhook", () => {
     const [callUrl, options] = mockFetch.mock.calls[0];
     expect(callUrl).toBe("https://ops.example.com/webhook");
     expect(options.method).toBe("POST");
-    expect(JSON.parse(options.body)).toEqual(samplePayload);
+    expect(JSON.parse(options.body)).toMatchObject(samplePayload);
+  });
+
+  it("carries the message in the field each chat service insists on, short enough for both", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    const send = (alerts: string[]) =>
+      deliverAlertWebhook(
+        { ...samplePayload, alerts },
+        { url: "https://ops.example.com/webhook", fetchImpl: mockFetch as unknown as typeof fetch }
+      );
+    await send(["Postgres error", "Balance is low"]);
+    await send(["x".repeat(5000)]);
+
+    const [short, long] = mockFetch.mock.calls.map(([, options]) => JSON.parse(options.body));
+    // Slack answers 400 `no_text` without `text`; Discord refuses a body without `content`.
+    expect(short.text).toBe("studio is unhealthy\n- Postgres error\n- Balance is low");
+    expect(short.content).toBe(short.text);
+    expect(long.content).toHaveLength(2000);
+    expect(long.alerts[0]).toHaveLength(5000);
+  });
+
+  it("never repeats the address of the webhook in its error", async () => {
+    // No scheme, so the real fetch refuses it and quotes it in the message.
+    const url = "hooks.example.com/services/T000/B000/secret-part";
+    const result = await deliverAlertWebhook(samplePayload, { url, maxRetries: 0 });
+
+    expect(result.delivered).toBe(false);
+    expect(result.error).toContain("OPS_ALERT_WEBHOOK");
+    expect(result.error).not.toContain("secret-part");
   });
 
   it("retries on HTTP 500 and fails when retries exhausted", async () => {

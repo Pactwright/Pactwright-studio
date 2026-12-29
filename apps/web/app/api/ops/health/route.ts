@@ -1,7 +1,11 @@
-/** Ops health & alerts probe: all four XC-03 signals, each measured from its own source. ROADMAP XC-03, S-10. */
+/**
+ * Ops health & alerts probe: all four XC-03 signals, each measured from its own source. ROADMAP XC-03, S-10.
+ *
+ * Nothing else sends alerts, so something has to open this address: `studio-health.yml` does (S-43).
+ */
 import { evaluateSystemHealth } from "@/lib/ops/monitoring";
 import { liveOpsHealthDeps, measureOpsHealth } from "@/lib/ops/measure";
-import { recordProbeHistory, shouldDeliverAlerts } from "@/lib/ops/history";
+import { alertOnce, recordProbeHistory } from "@/lib/ops/history";
 import { deliverAlertWebhook } from "@/lib/ops/webhook";
 
 export const dynamic = "force-dynamic";
@@ -30,18 +34,24 @@ export async function GET(): Promise<Response> {
     console.error("Failed to record probe history in db:", dbErr);
   }
 
-  // Deliver alert webhook on state change (ROADMAP XC-03, #45)
-  if (!report.healthy && shouldDeliverAlerts(enrichedProbes)) {
-    try {
-      await deliverAlertWebhook({
+  if (!process.env.OPS_ALERT_WEBHOOK?.trim()) {
+    console.warn("OPS_ALERT_WEBHOOK is not set, so a failing check alerts nobody.");
+  }
+
+  // One alert when a signal begins to fail, tried at every check until it arrives (ROADMAP XC-03, S-43, #45)
+  if (!report.healthy) {
+    const failing = report.probes.filter((p) => !p.ok).map((p) => p.name);
+    const sent = await alertOnce(failing, () =>
+      deliverAlertWebhook({
         service: "pactwright-studio",
         healthy: report.healthy,
         alerts: report.alerts,
         probes: enrichedProbes,
         timestamp: new Date().toISOString(),
-      });
-    } catch (whErr) {
-      console.error("Failed to deliver alert webhook:", whErr);
+      })
+    );
+    if (sent && !sent.delivered && sent.attempts > 0) {
+      console.error(`Alert not delivered after ${sent.attempts} attempts (${sent.error}). The next check tries again.`);
     }
   }
 

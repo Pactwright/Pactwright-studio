@@ -11,10 +11,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const workflow = readFileSync(
-  new URL("../../../../.github/workflows/studio-cron.yml", import.meta.url),
-  "utf8"
-);
+const readWorkflow = (file: string) =>
+  readFileSync(new URL(`../../../../.github/workflows/${file}`, import.meta.url), "utf8");
+
+const workflow = readWorkflow("studio-cron.yml");
 
 /** The body of one job, taken by its indentation under `jobs:`. */
 function jobBody(name: string): string {
@@ -106,5 +106,44 @@ describe("a failed call says why", () => {
     const calls = workflow.match(/^\s*curl .*$/gm) ?? [];
     expect(calls).toHaveLength(5);
     for (const call of calls) expect(call).toContain("--fail-with-body");
+  });
+});
+
+describe("S-43 studio-cron can be started by hand", () => {
+  it("offers the two jobs its conditions ask about, and starts nothing else", () => {
+    const trigger = workflow.slice(workflow.indexOf("  workflow_dispatch:"), workflow.indexOf("\npermissions:"));
+    expect(trigger.match(/^ {10}- (\S+)$/gm)?.map((line) => line.trim())).toEqual(["- sync", "- anchor"]);
+    expect(jobBody("sync")).toContain("github.event.inputs.job != 'anchor'");
+    expect(jobBody("anchor")).toContain("github.event.inputs.job != 'sync'");
+    expect(jobBody("keeper")).toContain("if: always() && github.event.schedule == '7 * * * *'");
+    for (const job of ["webhooks", "exact-pacts"]) {
+      expect(jobBody(job)).toContain("github.event_name != 'workflow_dispatch'");
+    }
+  });
+});
+
+describe("S-43 the health check is opened on a schedule", () => {
+  const health = readWorkflow("studio-health.yml");
+
+  it("asks for one run an hour and can be started by hand", () => {
+    expect(health.match(/- cron: "(.*)"/g)).toHaveLength(1);
+    expect(health).toMatch(/- cron: "\d+ \* \* \* \*"/);
+    expect(health).toMatch(/^ {2}workflow_dispatch:$/m);
+  });
+
+  it("fails when Studio is unhealthy or doesn't answer, and asks only once", () => {
+    const call = health.match(/^\s*curl .*$/m)![0];
+    expect(call).toContain('"$STUDIO_URL/api/ops/health"');
+    expect(call).toContain("--fail-with-body");
+    // 503 is the answer for "unhealthy", and --retry would run the whole check again for it.
+    expect(call).not.toContain("--retry");
+    expect(call).not.toContain("||");
+    expect(health).not.toContain("continue-on-error");
+    expect(health).toContain('test -n "$STUDIO_URL" ||');
+  });
+
+  it("gets no more than it needs", () => {
+    expect(health).toMatch(/^permissions:\n {2}contents: read$/m);
+    expect(health.match(/secrets\.\w+/g)).toEqual(["secrets.STUDIO_URL"]);
   });
 });

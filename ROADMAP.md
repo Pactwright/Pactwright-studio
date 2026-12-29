@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-24 |
-| Progress | **50 / 54 tasks (93%)** |
+| Last updated | 2026-12-29 |
+| Progress | **51 / 55 tasks (93%)** |
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · owner `core`/`wave` · size `T`/`M`/`H`.
 
@@ -18,7 +18,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (ADR) · 
 | Section | Tasks | Done | % |
 |---|---|---|---|
 | Foundations (this repo) | 6 | 6 | 100% |
-| Phase 5 — Studio MVP | 32 | 28 | 88% |
+| Phase 5 — Studio MVP | 33 | 29 | 88% |
 | Phase 7 — v1 | 8 | 8 | 100% |
 | Phase 9 — v2 | 1 | 1 | 100% |
 | Cross-cutting | 7 | 7 | 100% |
@@ -71,6 +71,7 @@ Public pact pages and certificates backed by an indexer and anchorer.
 - [x] **S-31** Webhooks: a signed POST for every state change of an address's pacts, with retries and a delivery log — core · M · S-02 · `feat/webhooks` (2026-12-03)
 - [x] **S-32** Exact-refund pacts in Studio, from the facilitator's record, each id recomputed and each transfer read from Horizon — core · M · S-02, Kit K-30 · ADR-026 (Proposed) · `feat/exact-refund-pacts` (2026-12-03)
 - [x] **S-30** Live canary on `/status`: record each scheduled testnet pact and show the last live purchase — core · M · S-27, Kit K-27 · `feat/canary` (2026-12-03)
+- [x] **S-43** Health alerts go out without anyone opening the health page, and are repeated until they arrive — core · M · S-10, XC-03 · studio#172 · `fix/scheduled-health-alerts` (2026-12-29) · `studio-health.yml` opens the check and asks for one run an hour. Alerts still need `OPS_ALERT_WEBHOOK` on the deployment; without it the failing run on GitHub is the only signal
 
 ## Phase 7 — v1
 
@@ -104,6 +105,7 @@ Dashboards.
 
 | Date | PR / change | Tasks | Summary |
 |---|---|---|---|
+| 2026-12-29 | `fix/scheduled-health-alerts` | S-43 (new, `[x]`) | Studio sent alerts only while answering `/api/ops/health`, and nothing scheduled opened it. `studio-health.yml` now does, and its run fails when something is unhealthy or Studio doesn't answer. An alert was tried once and its result ignored; migration 012 stores when one arrived, and every check repeats it until then. Two checks at the same moment could both skip the alert; an advisory lock now lets exactly one send it. The body had neither Slack's `text` nor Discord's `content`, which each of them requires; it has both. `studio-cron.yml` got its `workflow_dispatch` trigger back, which its jobs still asked for. The statements were run on Postgres 16, the workflow's commands against local servers. Progress 51/55. |
 | 2026-12-24 | `fix/live-jobs-and-real-dashboards` | P7-24 (new, `[x]`); S-04, S-10, S-32, XC-03 (status unchanged) | `live-verify` had failed every run since 2026-11-02 because it read the public contract ids from secrets nobody set; they are now plain values, and the sponsor balance is read from the anchorer's public account. The test that signs a batch still needs `ANCHORER_SECRET` and is skipped without it. `studio-cron` prints a route's error body: `exact-pacts` had answered 503 since 2026-12-03 because the hosted facilitator predates `GET /pactwright/exact-pacts` (fixed by a pin bump in Pactwright-Kit, live after its next deploy). Dashboards rebuilt on indexed pacts, and denied verdicts are counted from verdicts, not from pacts still in the `denied` state. |
 | 2026-12-23 | `docs/discord-link` | — (docs) | Replaced the old Discord invite with `https://discord.com/invite/CpgrrhPeC` everywhere it appears. Progress unchanged. |
 | 2026-12-23 | `chore/repo-audit-fixes` | S-01, S-10 (status unchanged) | The seed's second seller had a placeholder that is not a Stellar address, so `GET /api/pacts` broke its own OpenAPI pattern in `live-verify`; it is now a valid key. `synthetic-keepalive` runs the Node version in `.nvmrc`. Docs and the doctor's advice name the Kit packages by their `@pactwright-kit/` scope, and `docs/` links resolve. Progress unchanged. |

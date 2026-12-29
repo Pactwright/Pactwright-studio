@@ -20,6 +20,16 @@ on:
   schedule:
     - cron: "*/5 * * * *" # sync
     - cron: "7 * * * *" # anchor, after a sync so it anchors receipts the sync just read; then the keeper
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to start"
+        required: true
+        default: sync
+        type: choice
+        options:
+          - sync
+          - anchor
 
 permissions:
   contents: read

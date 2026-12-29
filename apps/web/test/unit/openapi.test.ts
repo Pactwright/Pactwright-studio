@@ -73,7 +73,7 @@ vi.mock("@/lib/keeper", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/keeper")>();
   return { ...actual, runKeepers: vi.fn() };
 });
-vi.mock("@/lib/ops/history", () => ({ recordProbeHistory: vi.fn(), shouldDeliverAlerts: vi.fn() }));
+vi.mock("@/lib/ops/history", () => ({ recordProbeHistory: vi.fn(), alertOnce: vi.fn() }));
 vi.mock("@/lib/ops/webhook", () => ({ deliverAlertWebhook: vi.fn() }));
 
 import { GET as anchorRoute } from "@/app/api/anchor/route";
@@ -105,7 +105,7 @@ import { SyncFailuresError, sync } from "@/lib/indexer";
 import { syncWithHistory } from "@/lib/indexer/backfill";
 import { measureOpsHealth } from "@/lib/ops/measure";
 import { checkRelease, currentLedger, submitThroughSponsor } from "@/lib/release-chain";
-import { recordProbeHistory, shouldDeliverAlerts } from "@/lib/ops/history";
+import { recordProbeHistory } from "@/lib/ops/history";
 import type { PactRow } from "@/lib/types";
 import { fromYaml } from "./openapi-yaml-reader";
 import { DOCUMENT_KEYWORDS, VALIDATED_KEYWORDS, schemaKeywords, validateAgainst } from "./openapi-validate";
@@ -239,7 +239,6 @@ beforeEach(() => {
   delete process.env.HISTORY_RPC_URL;
   delete process.env.HISTORY_SOURCE_URL;
   vi.mocked(recordProbeHistory).mockImplementation(async (probes) => probes);
-  vi.mocked(shouldDeliverAlerts).mockReturnValue(false);
 });
 
 describe("#83 every route the code has is in the document", () => {
