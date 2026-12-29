@@ -64,7 +64,7 @@ insert into verdicts (envelope_hash, pact_id, milestone, verdict, amount, envelo
   10.0000000,
   '{"milestone": "delivery", "verdict": "ALLOW", "amount": "10.0000000"}'::jsonb,
   true
-) on conflict (envelope_hash) do nothing;
+) on conflict (pact_id, milestone) do nothing;
 
 -- Batch 1 held the pact above under a root copied from the condition hashes, not computed from a leaf.
 -- The certificate page recomputes the leaf from the receipt's own inputs (lib/verify.ts) and compares, so
@@ -370,7 +370,7 @@ insert into verdicts (envelope_hash, pact_id, milestone, verdict, amount, envelo
    '{"agreementId":"04f78faa4ab2476b234257f3a26de36344e012ae8b3585678eec39de485d29b0","milestoneId":"delivery","verifier":"GDV7ITPLKAIRUGA4YMUM4YXS6FE47DYZYUNSZ46WA2X5VVVWCLZ6CCXY","verifierType":"automated_agent","criteria":[{"id":"c1","verifier":"GDV7ITPLKAIRUGA4YMUM4YXS6FE47DYZYUNSZ46WA2X5VVVWCLZ6CCXY","result":"PASS","code":"OK","reason":"A complete 40x40 matrix with travel times and distances.","mandatory":true}],"evidence":[{"id":"e1","kind":"http-response","sha256":"62a9811ac0ffab6473ca0f404c66104cfcd537442ebe8ee46f660bfb427b60ac"}],"verdict":{"decision":"ALLOW","reasons":["OK"],"policyVersion":"3"},"timestamp":"2026-11-01T00:00:00.000Z","conditionHash":"39c852ec819fb1e4f90f2050244a7a80df18cfe58c804a3705a6a7681e1248b1"}'::jsonb, true, now() - interval '99 hours'),
   ('6cca8be7592b72da089ed364572416d9fd102b6e904f416ec69e2acc4e2aad90', '203003e0080e9ae4fe21e8965a7e055b48a014f048df3d2c4d10375b44417973', 'delivery', 'ALLOW', 120.0000000,
    '{"agreementId":"203003e0080e9ae4fe21e8965a7e055b48a014f048df3d2c4d10375b44417973","milestoneId":"delivery","verifier":"GDV7ITPLKAIRUGA4YMUM4YXS6FE47DYZYUNSZ46WA2X5VVVWCLZ6CCXY","verifierType":"automated_agent","criteria":[{"id":"c1","verifier":"GDV7ITPLKAIRUGA4YMUM4YXS6FE47DYZYUNSZ46WA2X5VVVWCLZ6CCXY","result":"PASS","code":"OK","reason":"Score returned with the model version and every feature the pact named.","mandatory":true}],"evidence":[{"id":"e1","kind":"http-response","sha256":"62320f780b4212388faf3a8e781b2789c0cb622e88d12bbb126fdd4e7db2f429"}],"verdict":{"decision":"ALLOW","reasons":["OK"],"policyVersion":"3"},"timestamp":"2026-11-01T00:00:00.000Z","conditionHash":"84b26e064c37be1add6298410e2a557e65bac2451a1b75d76669d534ca51d820"}'::jsonb, true, now() - interval '119 hours')
-on conflict (envelope_hash) do nothing;
+on conflict (pact_id, milestone) do nothing;
 
 -- 8h. Receipt batches. Roots are the sorted-pair Merkle root over the leaves of that batch, so the
 --     proof stored on each receipt verifies against the root stored here.
