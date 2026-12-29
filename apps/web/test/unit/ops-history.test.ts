@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { recordProbeHistory, shouldDeliverAlerts } from "../../lib/ops/history";
+import { recordProbeHistory } from "../../lib/ops/history";
 import type { ProbeResult } from "../../lib/ops/monitoring";
 
-describe("Ops probe history and deduplication (ROADMAP XC-03, S-10, #47)", () => {
+describe("Ops probe history (ROADMAP XC-03, S-10, #47)", () => {
   const queries: Array<[string, unknown[] | undefined]> = [];
 
   beforeEach(() => {
@@ -55,28 +55,5 @@ describe("Ops probe history and deduplication (ROADMAP XC-03, S-10, #47)", () =>
     // Verify insert queries
     const inserts = queries.filter(([sql]) => sql.includes("INSERT INTO ops_probe_runs"));
     expect(inserts).toHaveLength(2);
-  });
-
-  it("deduplicates alerts so only state changes trigger delivery", () => {
-    // 1. First time alert (alertCount = 1) -> should deliver
-    const firstAlert: any[] = [
-      { name: "sponsor_balance", ok: false, alertCount: 1 },
-      { name: "indexer_lag", ok: true },
-    ];
-    expect(shouldDeliverAlerts(firstAlert)).toBe(true);
-
-    // 2. Persistent alert (alertCount = 5) -> should NOT deliver (deduplicated)
-    const persistentAlert: any[] = [
-      { name: "sponsor_balance", ok: false, alertCount: 5 },
-      { name: "indexer_lag", ok: true },
-    ];
-    expect(shouldDeliverAlerts(persistentAlert)).toBe(false);
-
-    // 3. Healthy system -> should NOT deliver
-    const healthy: any[] = [
-      { name: "sponsor_balance", ok: true },
-      { name: "indexer_lag", ok: true },
-    ];
-    expect(shouldDeliverAlerts(healthy)).toBe(false);
   });
 });

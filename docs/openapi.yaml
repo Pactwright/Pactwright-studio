@@ -1556,7 +1556,7 @@ components:
                 description: ISO timestamp of the first failing run this streak began with.
               alertCount:
                 type: integer
-                description: How many times this state has been alerted.
+                description: "How many checks in a row this signal has failed, this one included."
         alerts:
           type: array
           items:

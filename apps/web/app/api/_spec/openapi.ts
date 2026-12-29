@@ -168,7 +168,7 @@ const probe = {
     configSource: { type: "string", description: "Where the threshold came from: the default, or the variable that overrode it." },
     alert: { type: "string" },
     unhealthySince: { type: "string", description: "ISO timestamp of the first failing run this streak began with." },
-    alertCount: { type: "integer", description: "How many times this state has been alerted." },
+    alertCount: { type: "integer", description: "How many checks in a row this signal has failed, this one included." },
   },
 } satisfies Schema;
 
