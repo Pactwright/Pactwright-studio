@@ -199,12 +199,14 @@ export function Simulator() {
         </div>
 
         <details className="raw-event">
-          <summary>On-chain settlement event payload</summary>
+          <summary>Example settlement event payload</summary>
           <pre>{JSON.stringify(s.payload, null, 2)}</pre>
         </details>
 
         <div className="sim-footer">
-          <code className="mono">{s.hashMeta}</code>
+          <span>
+            Example, not a real transaction: <code className="mono">{s.hashMeta}</code>
+          </span>
           <Link href={`/pacts?state=${ledgerState}`}>See real {ledgerState} pacts &rarr;</Link>
         </div>
       </div>
