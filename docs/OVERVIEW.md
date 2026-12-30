@@ -9,7 +9,7 @@ Anchoring each receipt in its own transaction would be expensive, so Studio batc
 
 ```mermaid
 flowchart LR
-    P[pact contract<br/>events] -->|indexer<br/>every 5 min| DB[(Postgres<br/>pacts, events,<br/>receipts)]
+    P[pact contract<br/>events] -->|indexer<br/>every few hours| DB[(Postgres<br/>pacts, events,<br/>receipts)]
     DB -->|anchorer<br/>hourly| T[Merkle tree<br/>of receipt leaves]
     T -->|root| RA[ReceiptAnchor<br/>on Stellar]
     T -->|proof per leaf| C[Certificate]
