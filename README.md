@@ -82,7 +82,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 
 | Piece | Status | Notes |
 |---|---|---|
-| Postgres schema and migrations | Working | `001_core.sql` through `005_deferred_events.sql`. Each file is applied once; the runner records what it applied |
+| Postgres schema and migrations | Working | `001_core.sql` through `012_alert_delivery.sql`. Each file is applied once; the runner records what it applied |
 | Indexer: Stellar RPC `getEvents` | Testnet | `pact` events and RefundVault refunds, one cursor per source, one database transaction per event, idempotent |
 | Out-of-order events | Working | A refund whose pact isn't indexed yet can't be written (`pact_events.pact_id` references `pacts`), so it is held in `deferred_events` and retried at the end of every pass. It is never dropped and never stalls the source's cursor |
 | Receipt leaves | Working | Byte for byte as the contract's `receipt_leaf`, tested against its vectors. Each receipt keeps its leaf inputs so anyone can recompute it |
@@ -91,7 +91,7 @@ How a receipt becomes provable, the trust model, and the anchoring and dashboard
 | Certificates | Testnet | Every anchored proof verifies offline and with ReceiptAnchor's own `verify_receipt` |
 | Lag alerting | Working | Alert past 11394 ledgers (~15.8 h), which is twice the worst gap the scheduler delivers, capped at 50% of RPC retention. Field by field in [Ops health](#ops-health) |
 | Backfill from a history source | Working | If the cursor falls outside RPC retention, `sync` backfills from an archival RPC (`HISTORY_RPC_URL`) or an HTTP history source; without one it stops with an error rather than skip events |
-| M0 pacts | Not yet | M0 pacts aren't opened on-chain, so Studio must learn of them from the facilitator, the third source `S-02` names and studio#50 would add. Until that source exists their refunds stay in `deferred_events`, counted and retried each pass, so nothing is lost when it arrives |
+| M0 (exact-refund) pacts | Working | They aren't opened on-chain, so Studio reads them from the facilitator's record after every sync, and stores one only after recomputing its pact ID and reading the transfer from Horizon ([ADR-026](docs/adr/ADR-026-exact-refund-pacts.md)). The live site has none to show yet. A refund that arrives before its pact is held in `deferred_events` and retried each pass |
 | Home page, pact timeline, certificate viewer | Testnet | Live; Playwright end-to-end tests. Checked at phone, tablet and desktop sizes |
 | Deadline clock and release board | Testnet | Each pact page shows both deadlines in plain time and who can move the money now. Once the contract allows it, the page also gives anyone a way to return the escrow to the buyer. [`/release`](apps/web/app/release/page.tsx) lists every escrow pact that is due. Studio simulates `release` on-chain before offering or sending anything, and the sponsoring facilitator pays; without `FACILITATOR_API_KEY` the page gives the CLI command instead. First sponsored release on testnet: pact `a81d85e8…2027`, 1 USDC back to its buyer, tx [`76acf1d0…0694`](https://stellar.expert/explorer/testnet/tx/76acf1d0ea27fe209fb0816a77e7c701cc649a75a7a5b3c232a421f476e00694) ([ADR-021](docs/adr/ADR-021-release-clock.md)) |
 | Network stats | Working | [`/stats`](apps/web/app/stats/page.tsx): pacts by mode and state, money paid to sellers against money returned to buyers, and the median ledgers from opening to a verdict and to closing. Counted from the index on each request |
